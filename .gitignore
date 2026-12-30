@@ -1,0 +1,26 @@
+# ── File SQL (data sensitif, jangan di-push) ──────────────────────────────
+*.sql
+*.zip
+*.sql.zip
+
+# ── Data sensitif (database, spreadsheet, DBF) ────────────────────────────
+*.xlsx
+!BPA2 Excel to XML.xlsx
+*.xls
+*.csv
+*.dbf
+*.DBF
+*.sqlite
+*.db
+data_bkd.*
+
+# ── File PHP debug di root ─────────────────────────────────────────────────
+db_analyze.php
+test_connection.php
+
+# ── macOS ──────────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
