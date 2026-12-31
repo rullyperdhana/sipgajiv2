@@ -44,6 +44,13 @@ class UploadJobController extends Controller
                         'message' => "Data " . strtoupper($type) . " periode {$month}/{$year} sudah di-POSTING (Dikunci) dan tidak dapat diubah."
                     ], 403);
                 }
+            } elseif ($type === 'payroll_dbf') {
+                if (PayrollPosting::isLocked($year, $month, 'PNS') || PayrollPosting::isLocked($year, $month, 'PPPK')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Data PNS/PPPK periode {$month}/{$year} sudah di-POSTING (Dikunci) dan tidak dapat diubah."
+                    ], 403);
+                }
             } elseif ($type === 'tpp') {
                 if (PayrollPosting::isLocked($year, $month, 'TPP')) {
                     return response()->json([

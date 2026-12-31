@@ -33,17 +33,26 @@ class DbfImportController extends Controller
             // Optional: delete existing batch if requested, or just update by NIP
             // For master data, usually we update if NIP exists
 
-            $count = 0;
+            $now = now();
+            $rows = [];
             foreach ($records as $record) {
-                // Map records to database fields
                 $data = $this->mapPegawaiFields($record);
+                if (empty($data['nip'])) {
+                    continue;
+                }
                 $data['upload_batch'] = $batch;
+                $data['created_at'] = $now;
+                $data['updated_at'] = $now;
+                $rows[$data['nip']] = $data;
+            }
 
-                MasterPegawai::updateOrCreate(
-                    ['nip' => $data['nip']],
-                    $data
-                );
-                $count++;
+            $rows = array_values($rows);
+            $count = count($rows);
+            if ($count > 0) {
+                $updateCols = array_values(array_diff(array_keys($rows[0]), ['nip', 'created_at']));
+                foreach (array_chunk($rows, 500) as $chunk) {
+                    DB::table('master_pegawai')->upsert($chunk, ['nip'], $updateCols);
+                }
             }
 
             DB::commit();
@@ -87,22 +96,36 @@ class DbfImportController extends Controller
             // Since we don't have a unique key for each family member in DBF, 
             // we'll use a combination of NIP + NMKEL + TGLLHR as a pseudo-unique key or just append.
 
-            $count = 0;
+            // Replace only NIPs present in the file inside this transaction so updates & additions stay duplicate-free
+            $now = now();
+            $toInsert = [];
+            $seen = [];
+            $nips = [];
             foreach ($records as $record) {
                 $data = $this->mapKeluargaFields($record);
-                $data['upload_batch'] = $batch;
-
-                // Simple implementation: check if exactly same record exists
-                $exists = MasterKeluarga::where('nip', $data['nip'])
-                    ->where('nmkel', $data['nmkel'])
-                    ->where('tgllhr', $data['tgllhr'])
-                    ->exists();
-
-                if (!$exists) {
-                    MasterKeluarga::create($data);
-                    $count++;
+                if (empty($data['nip'])) {
+                    continue;
                 }
+                $data['upload_batch'] = $batch;
+                $key = $data['nip'] . "\0" . ($data['nmkel'] ?? '') . "\0" . ($data['tgllhr'] ?? '');
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $nips[$data['nip']] = true;
+                $data['created_at'] = $now;
+                $data['updated_at'] = $now;
+                $toInsert[] = $data;
             }
+
+            foreach (array_chunk(array_keys($nips), 500) as $nipChunk) {
+                DB::table('master_keluarga')->whereIn('nip', $nipChunk)->delete();
+            }
+
+            foreach (array_chunk($toInsert, 500) as $chunk) {
+                DB::table('master_keluarga')->insert($chunk);
+            }
+            $count = count($toInsert);
 
             DB::commit();
 

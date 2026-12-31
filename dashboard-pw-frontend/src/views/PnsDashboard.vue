@@ -746,11 +746,17 @@
                   </div>
                 </v-expand-transition>
 
+                <v-alert v-if="isCurrentMonthPosted" type="warning" variant="tonal" class="mb-4 rounded-lg text-caption border-0" prepend-icon="mdi-lock-outline">
+                  Periode <strong>{{ selectedMonthName }} {{ selectedYear }}</strong> sudah di-posting (terkunci). Lakukan <strong>Unposting</strong> terlebih dahulu untuk mengupload ulang.
+                </v-alert>
+                <v-alert v-if="isAppendableType && uploadMode === 'replace' && !isCurrentMonthPosted" type="warning" variant="tonal" class="mb-4 rounded-lg text-caption border-0" prepend-icon="mdi-alert-outline">
+                  Mode <strong>Ganti Semua</strong> akan menghapus data lama <strong>{{ jenisGaji }}</strong> periode <strong>{{ selectedMonthName }} {{ selectedYear }}</strong>.
+                </v-alert>
                 <v-file-input v-model="file" label="Klik untuk pilih file" prepend-inner-icon="mdi-database-plus" variant="outlined" accept=".dbf" rounded="lg" show-size></v-file-input>
                 <v-alert v-if="uploadError" type="error" variant="tonal" class="mt-6 rounded-lg text-caption border-0">
                   {{ uploadError }}
                 </v-alert>
-                <v-btn block color="teal-darken-1" size="large" rounded="pill" class="mt-8 font-weight-black" :loading="uploading" @click="uploadData">Mulai Proses Import</v-btn>
+                <v-btn block color="teal-darken-1" size="large" rounded="pill" class="mt-8 font-weight-black" :loading="uploading" :disabled="isCurrentMonthPosted" @click="uploadData">Mulai Proses Import</v-btn>
               </div>
               <div v-else class="py-10 text-center">
                 <v-progress-circular :model-value="activeJobProgress" :rotate="-90" :size="140" :width="12" color="teal" class="font-weight-black mb-6">
@@ -758,6 +764,10 @@
                 </v-progress-circular>
                 <h3 class="text-h5 font-weight-black text-high-emphasis mb-1">{{ jobStatusLabel }}</h3>
                 <p class="text-caption text-medium-emphasis">{{ activeJobFileName }}</p>
+
+                <v-alert v-if="showQueueHint && activeJobStatus === 'pending'" type="info" variant="tonal" class="mt-4 rounded-lg text-caption text-left border-0" prepend-icon="mdi-information-outline">
+                  Job masih menunggu antrean lebih dari 10 detik. Pastikan queue worker aktif (jalankan <code>./dev.sh queue start</code> di lokal atau Supervisor di server).
+                </v-alert>
                 
                 <v-fade-transition>
                   <div v-if="activeJobStatus === 'completed'" class="mt-8">
@@ -1268,9 +1278,18 @@ const isAppendableType = computed(() => ['Kekurangan', 'Susulan', 'Terusan'].inc
 const activeJobId = ref(null); const activeJobStatus = ref(''); const activeJobProgress = ref(0); const activeJobFileName = ref(''); const activeJobResult = ref(null); const activeJobError = ref('')
 let pollInterval = null
 
+const showQueueHint = ref(false)
+
 const uploadData = async () => {
+  if (isCurrentMonthPosted.value) return uploadError.value = 'Periode ini sudah di-posting (terkunci).'
   if (!file.value) return uploadError.value = 'File wajib dipilih'
+  if (isAppendableType.value && uploadMode.value === 'replace') {
+    const ok = window.confirm(`Hapus dan ganti semua data ${jenisGaji.value} periode ${selectedMonthName.value} ${selectedYear.value}?`)
+    if (!ok) return
+  }
   uploading.value = true
+  uploadError.value = ''
+  showQueueHint.value = false
   const fd = new FormData()
   fd.append('file', Array.isArray(file.value) ? file.value[0] : file.value)
   fd.append('type', 'payroll_dbf'); fd.append('month', selectedMonth.value); fd.append('year', selectedYear.value); fd.append('jenis_gaji', jenisGaji.value)
@@ -1278,14 +1297,21 @@ const uploadData = async () => {
   try {
     const res = await api.post('/upload-jobs', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
     activeJobId.value = res.data.data.job_id; activeJobFileName.value = res.data.data.file_name; startPolling()
-  } catch (err) { uploadError.value = err.response?.data?.message || 'Upload failed' } finally { uploading.value = false }
+  } catch (err) { uploadError.value = err.response?.data?.message || 'Upload gagal' } finally { uploading.value = false }
 }
 
 const startPolling = () => {
+  let pendingTicks = 0
   pollInterval = setInterval(async () => {
     try {
       const res = await api.get(`/upload-jobs/${activeJobId.value}`)
       const job = res.data.data; activeJobStatus.value = job.status; activeJobProgress.value = job.progress
+      if (job.status === 'pending') {
+        pendingTicks++
+        if (pendingTicks >= 4) showQueueHint.value = true
+      } else {
+        showQueueHint.value = false
+      }
       if (['completed', 'failed'].includes(job.status)) {
         clearInterval(pollInterval); activeJobResult.value = job.result_summary; activeJobError.value = job.error_message; fetchData()
       }
@@ -1293,7 +1319,7 @@ const startPolling = () => {
   }, 3000)
 }
 
-const resetUpload = () => { activeJobId.value = null; file.value = null; uploadError.value = '' }
+const resetUpload = () => { activeJobId.value = null; file.value = null; uploadError.value = ''; showQueueHint.value = false }
 const closeUploadDialog = () => { uploadDialog.value = false; if (!['processing', 'pending'].includes(activeJobStatus.value)) resetUpload() }
 
 const exporting = ref(false)
