@@ -101,10 +101,6 @@
                     PPPK Penuh Waktu
                     <v-chip size="x-small" color="warning" class="ml-2">{{ unmappedPppk.length }}</v-chip>
                   </v-tab>
-                  <v-tab value="pppk_pw">
-                    PPPK Paruh Waktu
-                    <v-chip size="x-small" color="warning" class="ml-2">{{ unmappedPppkPw.length }}</v-chip>
-                  </v-tab>
                   <v-tab value="sp2d">
                     SP2D (SIPD)
                     <v-chip size="x-small" color="warning" class="ml-2">{{ unmappedSp2d.length }}</v-chip>
@@ -305,7 +301,7 @@
               <v-col cols="12" md="3">
                 <v-select
                   v-model="filterType"
-                  :items="[{ title: 'Semua Tipe', value: '' }, { title: 'PNS', value: 'pns' }, { title: 'PPPK', value: 'pppk' }, { title: 'PPPK-PW', value: 'pppk_pw' }, { title: 'All', value: 'all' }]"
+                  :items="[{ title: 'Semua Tipe', value: '' }, { title: 'PNS', value: 'pns' }, { title: 'PPPK', value: 'pppk' }, { title: 'All', value: 'all' }]"
                   item-title="title"
                   item-value="value"
                   label="Filter Tipe"
@@ -677,7 +673,6 @@ const typeOptions = [
   { title: 'Semua Tipe (PNS & PPPK)', value: 'all' },
   { title: 'PNS saja', value: 'pns' },
   { title: 'PPPK Penuh Waktu saja', value: 'pppk' },
-  { title: 'PPPK Paruh Waktu saja', value: 'pppk_pw' },
 ]
 
 const tableHeaders = [

@@ -331,6 +331,7 @@
 </template>
 
 <script setup>
+import apexchart from 'vue3-apexcharts'
 import { ref, computed, onMounted } from 'vue'
 import api from '../api'
 import Navbar from '../components/Navbar.vue'

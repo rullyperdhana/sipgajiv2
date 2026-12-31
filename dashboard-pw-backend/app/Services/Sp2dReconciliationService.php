@@ -56,19 +56,7 @@ class Sp2dReconciliationService
             ->groupBy('kdskpd', 'jenis_gaji')
             ->get();
 
-        $pwInternal = DB::table('tb_payment as p')
-            ->join('tb_payment_detail as pd', 'p.id', '=', 'pd.payment_id')
-            ->join('pegawai_pw as e', 'pd.employee_id', '=', 'e.id')
-            ->where('p.month', $bulan)
-            ->where('p.year', $tahun)
-            ->select('e.idskpd', 
-                DB::raw('SUM(IFNULL(pd.gaji_pokok, 0) + IFNULL(pd.tunjangan, 0)) as brutto'),
-                DB::raw('SUM(IFNULL(pd.pajak, 0) + IFNULL(pd.iwp, 0)) as potongan'), 
-                DB::raw('SUM(pd.total_amoun) as netto'),
-                DB::raw('COUNT(DISTINCT pd.employee_id) as emp_count')
-            )
-            ->groupBy('e.idskpd')
-            ->get();
+        $pwInternal = collect();
 
         $standaloneTpp = DB::table('standalone_tpp')
             ->where('month', $bulan)

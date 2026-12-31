@@ -122,7 +122,7 @@
               <v-col cols="6">
                 <v-select
                   v-model="form.jenis_anggaran"
-                  :items="['GAJI', 'TPP', 'PPPK_PW', 'LAINNYA']"
+                  :items="['GAJI', 'TPP', 'LAINNYA']"
                   label="Kategori / Jenis"
                   variant="outlined"
                   :rules="[v => !!v || 'Jenis harus diisi']"
@@ -235,7 +235,6 @@ const getCategoryColor = (cat) => {
   const map = {
     'GAJI': 'indigo-darken-1',
     'TPP': 'deep-purple-darken-1',
-    'PPPK_PW': 'orange-darken-2',
     'LAINNYA': 'grey-darken-1'
   }
   return map[cat] || 'grey'

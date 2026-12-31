@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
-use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -59,121 +58,7 @@ class BudgetPredictionController extends Controller
 
     private function predictPW(array $params)
     {
-        $growthFactor = $params['growthFactor'];
-        $salaryIncreasePct = $params['salaryIncreasePct'];
-        $newHireCount = $params['newHireCount'];
-        $newHireAvgSalary = $params['newHireAvgSalary'];
-        $request = $params['request'];
-
-        $now = Carbon::now()->startOfDay();
-        $currentDate = $now->format('Y-m-d');
-        $targetDate = $now->copy()->addYear()->format('Y-m-d');
-
-        // 1. Get last 3 unique months with data
-        $last3Months = DB::table('tb_payment')
-            ->select('year', 'month')
-            ->distinct()
-            ->orderBy('year', 'desc')
-            ->orderBy('month', 'desc')
-            ->limit(3)
-            ->get();
-        
-        if ($last3Months->isEmpty()) {
-            return response()->json(['success' => false, 'message' => 'Data pembayaran PW tidak mencukupi.']);
-        }
-
-        $user = auth()->user();
-        $isSuperAdmin = $user->role === 'superadmin';
-
-        $monthlyTotals = [];
-        foreach ($last3Months as $p) {
-            $query = DB::table('tb_payment_detail')
-                ->join('tb_payment', 'tb_payment_detail.payment_id', '=', 'tb_payment.id')
-                ->join('pegawai_pw', 'tb_payment_detail.employee_id', '=', 'pegawai_pw.id')
-                ->where('tb_payment.month', $p->month)
-                ->where('tb_payment.year', $p->year);
-            
-            if (!$isSuperAdmin) {
-                $query->whereIn('pegawai_pw.idskpd', $user->getAccessibleSkpds('pw'));
-            }
-            
-            $monthlyTotals[] = $query->sum(DB::raw('tb_payment_detail.gaji_pokok + tb_payment_detail.tunjangan'));
-            $monthlyGajiPokok[] = $query->sum('tb_payment_detail.gaji_pokok');
-            $monthlyTunjangan[] = $query->sum('tb_payment_detail.tunjangan');
-        }
-        $avgMonthlyTotal = count($monthlyTotals) > 0 ? array_sum($monthlyTotals) / count($monthlyTotals) : 0;
-        $avgGajiPokok = count($monthlyGajiPokok) > 0 ? array_sum($monthlyGajiPokok) / count($monthlyGajiPokok) : 0;
-        $avgTunjangan = count($monthlyTunjangan) > 0 ? array_sum($monthlyTunjangan) / count($monthlyTunjangan) : 0;
-
-        $breakdown = [
-            [
-                'kode' => '5.1.01.01.0001',
-                'nama' => 'Belanja Gaji Pokok PPPK-PW',
-                'amount' => ($avgGajiPokok * 14) * (1 + ($growthFactor / 100)) * (1 + ($salaryIncreasePct / 100))
-            ],
-            [
-                'kode' => '5.1.01.01.0002',
-                'nama' => 'Belanja Tunjangan PPPK-PW',
-                'amount' => ($avgTunjangan * 14) * (1 + ($growthFactor / 100))
-            ]
-        ];
-
-        // 1.1 New Hire Simulation
-        $newHireCost = 0;
-        if ($newHireCount > 0) {
-            $newHireCost = $newHireCount * $newHireAvgSalary * 13; // Estimated 13 months for new hires
-            $breakdown[] = [
-                'kode' => '5.1.01.01.9999',
-                'nama' => 'Simulasi Pegawai Baru (PW)',
-                'amount' => $newHireCost
-            ];
-        }
-
-        // 2. Optimized Retirement Search using SQL
-        $retiredQuery = DB::table('pegawai_pw')
-            ->leftJoin('skpd', 'pegawai_pw.idskpd', '=', 'skpd.id_skpd')
-            ->where('pegawai_pw.status', 'Aktif')
-            ->whereNotNull('pegawai_pw.tgl_lahir')
-            ->whereRaw("DATE_ADD(pegawai_pw.tgl_lahir, INTERVAL COALESCE(pegawai_pw.usia_bup, 58) YEAR) BETWEEN ? AND ?", [$currentDate, $targetDate]);
-        
-        if (!$isSuperAdmin) {
-            $retiredQuery->whereIn('pegawai_pw.idskpd', $user->getAccessibleSkpds('pw'));
-        }
-
-        $retiringEmployees = $retiredQuery->select('pegawai_pw.*', 'skpd.nama_skpd as skpd_name')
-            ->get();
-        
-        $totalRetirementReduction = 0;
-        foreach ($retiringEmployees as $emp) {
-            // Use gapok + tunjangan as last salary estimate to avoid N+1 queries
-            $lastSalary = (float) ($emp->gapok ?? 0) + (float) ($emp->tunjangan ?? 0);
-            
-            $bup = (int) ($emp->usia_bup ?? 58);
-            $retirementDate = Carbon::parse($emp->tgl_lahir)->addYears($bup);
-            $monthsRemaining = $now->diffInMonths($retirementDate);
-            if ($monthsRemaining < 12) {
-                $totalRetirementReduction += (14 - $monthsRemaining) * $lastSalary;
-            }
-        }
-
-        // 3. KGB Simulation using SQL
-        $kgbQuery = DB::table('pegawai_pw')
-            ->where('status', 'Aktif')
-            ->whereNotNull('tmt_golru')
-            ->whereRaw("MOD(TIMESTAMPDIFF(YEAR, tmt_golru, DATE_ADD(?, INTERVAL 1 YEAR)), 2) = 0", [$currentDate]);
-
-        if (!$isSuperAdmin) {
-            $kgbQuery->whereIn('idskpd', $user->getAccessibleSkpds('pw'));
-        }
-
-        $kgbEmployeesCount = $kgbQuery->count();
-
-        // Estimate KGB increase: 2.5% for those eligible
-        // We'll calculate an estimated total increase based on average gapok
-        $avgGapok = DB::table('pegawai_pw')->where('status', 'Aktif')->avg('gapok') ?: 0;
-        $totalKgbIncrease = $kgbEmployeesCount * ($avgGapok * 0.025) * 6; // Average 6 months of raise
-
-        return $this->formatResponse($growthFactor, $avgMonthlyTotal, $retiringEmployees, $totalRetirementReduction, $kgbEmployeesCount, $totalKgbIncrease, 0, 0, $breakdown, $newHireCost);
+        return response()->json(['success' => false, 'message' => 'Kategori PPPK-PW sudah dinonaktifkan.'], 410);
     }
 
 
@@ -230,24 +115,40 @@ class BudgetPredictionController extends Controller
                 ->where('bulan', $p->bulan)
                 ->where('tahun', $p->tahun)
                 ->where('jenis_gaji', 'Induk');
-            
+
             if ($accessibleCodes !== null) {
                 $query->whereIn('kdskpd', $accessibleCodes);
             }
 
-            $monthlyKotor[] = $query->sum('kotor');
-            $monthlyGajiPokok[] = $query->sum('gaji_pokok');
-            $monthlyTunjIstri[] = $query->sum('tunj_istri');
-            $monthlyTunjAnak[] = $query->sum('tunj_anak');
-            $monthlyTunjFungsional[] = $query->sum('tunj_fungsional');
-            $monthlyTunjStruktural[] = $query->sum('tunj_struktural');
-            $monthlyTunjUmum[] = $query->sum('tunj_umum');
-            $monthlyTunjBeras[] = $query->sum('tunj_beras');
-            $monthlyTunjPph[] = $query->sum('tunj_pph');
-            $monthlyTunjTpp[] = $query->sum('tunj_tpp');
-            $monthlyTunjEselon[] = $query->sum('tunj_eselon');
-            $monthlyTunjGuru[] = $query->sum('tunj_guru');
-            $monthlyPembulatan[] = $query->sum('pembulatan');
+            $agg = $query->selectRaw('
+                SUM(kotor) as kotor,
+                SUM(gaji_pokok) as gaji_pokok,
+                SUM(tunj_istri) as tunj_istri,
+                SUM(tunj_anak) as tunj_anak,
+                SUM(tunj_fungsional) as tunj_fungsional,
+                SUM(tunj_struktural) as tunj_struktural,
+                SUM(tunj_umum) as tunj_umum,
+                SUM(tunj_beras) as tunj_beras,
+                SUM(tunj_pph) as tunj_pph,
+                SUM(tunj_tpp) as tunj_tpp,
+                SUM(tunj_eselon) as tunj_eselon,
+                SUM(tunj_guru) as tunj_guru,
+                SUM(pembulatan) as pembulatan
+            ')->first();
+
+            $monthlyKotor[] = (float) ($agg->kotor ?? 0);
+            $monthlyGajiPokok[] = (float) ($agg->gaji_pokok ?? 0);
+            $monthlyTunjIstri[] = (float) ($agg->tunj_istri ?? 0);
+            $monthlyTunjAnak[] = (float) ($agg->tunj_anak ?? 0);
+            $monthlyTunjFungsional[] = (float) ($agg->tunj_fungsional ?? 0);
+            $monthlyTunjStruktural[] = (float) ($agg->tunj_struktural ?? 0);
+            $monthlyTunjUmum[] = (float) ($agg->tunj_umum ?? 0);
+            $monthlyTunjBeras[] = (float) ($agg->tunj_beras ?? 0);
+            $monthlyTunjPph[] = (float) ($agg->tunj_pph ?? 0);
+            $monthlyTunjTpp[] = (float) ($agg->tunj_tpp ?? 0);
+            $monthlyTunjEselon[] = (float) ($agg->tunj_eselon ?? 0);
+            $monthlyTunjGuru[] = (float) ($agg->tunj_guru ?? 0);
+            $monthlyPembulatan[] = (float) ($agg->pembulatan ?? 0);
         }
         
         $avgMonthlyTotal = count($monthlyKotor) > 0 ? array_sum($monthlyKotor) / count($monthlyKotor) : 0;

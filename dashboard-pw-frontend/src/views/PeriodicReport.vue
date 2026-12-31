@@ -349,7 +349,6 @@ const allTabs = [
   { type: 'all',  label: 'Gabungan',          icon: 'mdi-layers-triple',          color: 'deep-purple' },
   { type: 'pns',  label: 'PNS',               icon: 'mdi-account-tie-outline',    color: 'blue'        },
   { type: 'pppk', label: 'PPPK Penuh Waktu',  icon: 'mdi-account-check-outline',  color: 'green'       },
-  { type: 'pw',   label: 'PPPK Paruh Waktu',  icon: 'mdi-account-clock-outline',  color: 'orange'      },
 ]
 const visibleTabs = computed(() => {
   if (isPwMode.value) return allTabs.filter(t => t.type === 'pw')

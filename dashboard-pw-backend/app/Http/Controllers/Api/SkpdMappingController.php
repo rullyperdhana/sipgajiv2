@@ -107,37 +107,7 @@ class SkpdMappingController extends Controller
                 ];
             });
 
-        // Unique SKPD codes from pegawai_pw (PPPK Paruh Waktu) not yet mapped
-        $mappedPppkPw = SkpdMapping::whereIn('type', ['pppk_pw', 'all'])->whereNotNull('source_code')->pluck('source_code')->toArray();
-        $unmappedPppkPw = DB::table('pegawai_pw')
-            ->leftJoin(DB::raw('(SELECT DISTINCT kdskpd, nmskpd FROM satkers) as s'), 'pegawai_pw.idskpd', '=', 's.kdskpd')
-            ->whereNotNull('pegawai_pw.idskpd')
-            ->whereNotIn('pegawai_pw.idskpd', $mappedPppkPw)
-            ->select('pegawai_pw.idskpd as source_code', DB::raw('MAX(pegawai_pw.skpd) as source_name'), 's.nmskpd as suggestion')
-            ->groupBy('pegawai_pw.idskpd', 's.nmskpd')
-            ->orderBy('pegawai_pw.idskpd')
-            ->get()
-            ->map(function($item) use ($allSkpds) {
-                // Fix confusing "Unknown" label
-                $sourceName = $item->source_name;
-                if ($item->suggestion && (empty($sourceName) || strtolower($sourceName) === 'unknown')) {
-                    $sourceName = $item->suggestion;
-                }
-
-                $suggestionId = null;
-                if ($item->suggestion) {
-                    $normSug = $this->normalizeName($item->suggestion);
-                    $match = $allSkpds->first(fn($s) => $this->normalizeName($s->nama_skpd) === $normSug);
-                    if ($match) $suggestionId = $match->id_skpd;
-                }
-                return [
-                    'source_code' => (string) $item->source_code,
-                    'source_name' => $sourceName,
-                    'suggestion' => $item->suggestion,
-                    'suggestion_id' => $suggestionId,
-                    'type' => 'pppk_pw'
-                ];
-            });
+        $unmappedPppkPw = collect();
 
         // Unique SKPD names from sp2d_realizations not yet mapped
         // We consider it unmapped if: 

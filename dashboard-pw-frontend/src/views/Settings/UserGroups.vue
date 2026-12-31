@@ -164,7 +164,6 @@ const moduleGroups = [
   {
     name: 'Dashboard & Analitik',
     items: [
-      { title: 'Dashboard PPPK-PW', value: 'dashboard' },
       { title: 'Dashboard PNS', value: 'pns' },
       { title: 'Analitik TAPD', value: 'tapd-dashboard' },
       { title: 'Mobile Eksekutif', value: 'executive-mobile' },
@@ -174,7 +173,6 @@ const moduleGroups = [
   {
     name: 'Data Master',
     items: [
-      { title: 'Pegawai PW', value: 'employees' },
       { title: 'Data Gaji PNS', value: 'gaji-pns' },
       { title: 'Data Gaji PPPK', value: 'gaji-pppk' },
       { title: 'Instansi / SKPD', value: 'skpd' },
@@ -186,11 +184,7 @@ const moduleGroups = [
   {
     name: 'Keuangan',
     items: [
-      { title: 'Payroll', value: 'payments' },
-      { title: 'Trace Gaji', value: 'employee-trace' },
       { title: 'Upload TPP', value: 'tpp-upload' },
-      { title: 'THR PPPK-PW', value: 'pppk-pw-thr' },
-      { title: 'Rekon BPJS 4%', value: 'bpjs-rekon' },
       { title: 'Verifikasi SP2D', value: 'sp2d-verification' },
       { title: 'Laporan SKPD', value: 'skpd-monthly' },
       { title: 'Pajak TER (A2)', value: 'pph21-report' },
@@ -208,7 +202,6 @@ const moduleGroups = [
     items: [
       { title: 'Status Pajak (PTKP)', value: 'tax-status' },
       { title: 'Posting Data', value: 'posting-data' },
-      { title: 'Sumber Dana SKPD', value: 'sumber-dana' },
       { title: 'Referensi Satker', value: 'satker-setting' },
       { title: 'Riwayat Ekspor', value: 'export-logs' },
       { title: 'Pemeliharaan Data', value: 'data-maintenance' },

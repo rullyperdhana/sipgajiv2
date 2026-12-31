@@ -4,7 +4,6 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\BudgetPredictionController;
 use App\Http\Controllers\Api\EmployeeController;
-use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\SkpdController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\PnsPayrollController;
@@ -16,14 +15,10 @@ use App\Http\Controllers\Api\GajiPnsController;
 use App\Http\Controllers\Api\GajiPppkController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\UploadJobController;
-use App\Http\Controllers\Api\BpjsRekonController;
-use App\Http\Controllers\Api\SumberDanaSettingController;
 use App\Http\Controllers\Api\PayrollPostingController;
 use App\Http\Controllers\Api\MasterPegawaiController;
 use App\Http\Controllers\Api\DbfImportController;
 use App\Http\Controllers\Api\SatkerController;
-use App\Http\Controllers\Api\ThrController;
-use App\Http\Controllers\Api\Gaji13Controller;
 use App\Http\Controllers\Api\ExportLogController;
 use App\Http\Controllers\Api\Skpd2026Controller;
 use App\Http\Controllers\Api\AnalyticsController;
@@ -31,8 +26,6 @@ use App\Http\Controllers\Api\PPh21Controller;
 use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\EssAuthController;
 use App\Http\Controllers\Api\CacheController;
-use App\Http\Controllers\Api\PppkPwJabatanMappingController;
-use App\Http\Controllers\Api\PppkPwReportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -44,9 +37,6 @@ use Illuminate\Support\Facades\Route;
 // Public routes
 Route::get('/captcha', [AuthController::class, 'getCaptcha']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
-Route::get('/settings/pppk-pw-estimation', [SettingController::class, 'pppkPwEstimation']);
-Route::get('/verify-thr', [ThrController::class, 'verifyThr']);
-Route::get('/verify-payment', [PaymentController::class, 'verifyPayment']);
 Route::get('/verify/slip', [EssAuthController::class, 'verifySlip']);
 
 // ESS Public routes
@@ -106,36 +96,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reports/periodic-export', [ReportController::class, 'exportPeriodicSkpds']);
     Route::get('/reports/consolidated', [ReportController::class, 'consolidatedReport']);
     Route::get('/reports/consolidated-export', [ReportController::class, 'exportConsolidated']);
-
-    // PPPK-PW Monthly Detailed Report
-    Route::get('/reports/pppk-pw-monthly', [PppkPwReportController::class, 'monthlyReport']);
-    Route::get('/reports/pppk-pw-monthly-export', [PppkPwReportController::class, 'exportExcel']);
-
-    // THR (PPPK Paruh Waktu)
-    Route::get('/thr/pppk-pw', [ThrController::class, 'index']);
-    Route::get('/thr/pppk-pw/summary', [ThrController::class, 'summary']);
-    Route::get('/thr/pppk-pw/missing', [ThrController::class, 'missing']);
-    Route::get('/thr/pppk-pw/missing/export', [ThrController::class, 'exportMissing']);
-    Route::post('/thr/pppk-pw/generate', [ThrController::class, 'generate']);
-    Route::post('/thr/pppk-pw/store', [ThrController::class, 'storeRow']);
-    Route::put('/thr/pppk-pw/{id}', [ThrController::class, 'updateRow']);
-    Route::delete('/thr/pppk-pw/{id}', [ThrController::class, 'deleteRow']);
-    Route::get('/thr/pppk-pw/excel', [ThrController::class, 'exportExcel']);
-    Route::get('/thr/pppk-pw/summary/export', [ThrController::class, 'exportSummaryExcel']);
-    Route::get('/thr/pppk-pw/pdf', [ThrController::class, 'exportPdf']);
-
-    // Gaji 13 (PPPK Paruh Waktu)
-    Route::get('/gaji13/pppk-pw', [Gaji13Controller::class, 'index']);
-    Route::get('/gaji13/pppk-pw/summary', [Gaji13Controller::class, 'summary']);
-    Route::get('/gaji13/pppk-pw/missing', [Gaji13Controller::class, 'missing']);
-    Route::get('/gaji13/pppk-pw/missing/export', [Gaji13Controller::class, 'exportMissing']);
-    Route::post('/gaji13/pppk-pw/generate', [Gaji13Controller::class, 'generate']);
-    Route::post('/gaji13/pppk-pw/store', [Gaji13Controller::class, 'storeRow']);
-    Route::put('/gaji13/pppk-pw/{id}', [Gaji13Controller::class, 'updateRow']);
-    Route::delete('/gaji13/pppk-pw/{id}', [Gaji13Controller::class, 'deleteRow']);
-    Route::get('/gaji13/pppk-pw/excel', [Gaji13Controller::class, 'exportExcel']);
-    Route::get('/gaji13/pppk-pw/summary/export', [Gaji13Controller::class, 'exportSummaryExcel']);
-    Route::get('/gaji13/pppk-pw/pdf', [Gaji13Controller::class, 'exportPdf']);
 
     // PNS Payroll
     Route::get('/pns/dashboard', [PnsPayrollController::class, 'dashboard']);
@@ -205,19 +165,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/settings/pns-estimation', [SettingController::class, 'pnsEstimation']);
     Route::get('/settings/pppk-estimation-detail', [SettingController::class, 'pppkEstimationDetail']);
     Route::get('/settings/pns-estimation-detail', [SettingController::class, 'pnsEstimationDetail']);
-    Route::get('/settings/pppk-pw-estimation-detail', [SettingController::class, 'pppkPwEstimationDetail']);
     Route::get('/settings/pppk-estimation-export', [SettingController::class, 'pppkEstimationExport']);
     Route::get('/settings/pns-estimation-export', [SettingController::class, 'pnsEstimationExport']);
-    Route::get('/settings/pppk-pw-estimation-export', [SettingController::class, 'pppkPwEstimationExport']);
-
-    // Payments
-    Route::prefix('payments')->group(function () {
-        Route::get('/', [PaymentController::class, 'index']);
-        Route::post('/', [PaymentController::class, 'store']);
-        Route::get('/{id}', [PaymentController::class, 'show']);
-        Route::get('/{id}/pdf', [PaymentController::class, 'downloadPdf']);
-        Route::post('/{id}/approve', [PaymentController::class, 'approve']);
-    });
 
     // User Management (Superadmin Only)
     Route::middleware('role:superadmin')->group(function () {
@@ -249,18 +198,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/summary', [App\Http\Controllers\Api\BkdReconController::class, 'summary']);
             Route::get('/export', [App\Http\Controllers\Api\BkdReconController::class, 'export']);
         });
-
-        // BPJS Rekon
-        Route::get('/bpjs-rekon', [BpjsRekonController::class, 'index']);
-        Route::get('/bpjs-rekon/ump', [BpjsRekonController::class, 'getUmp']);
     });
-    Route::put('/bpjs-rekon/ump', [BpjsRekonController::class, 'updateUmp']);
-    Route::get('/bpjs-rekon/export', [BpjsRekonController::class, 'export']);
-
-    // Sumber Dana Settings
-    Route::get('/sumber-dana', [SumberDanaSettingController::class, 'index']);
-    Route::put('/sumber-dana', [SumberDanaSettingController::class, 'update']);
-    Route::put('/sumber-dana/bulk', [SumberDanaSettingController::class, 'bulkUpdate']);
 
     // Payroll Posting
     Route::get('/payroll-postings', [PayrollPostingController::class, 'index']);
@@ -268,7 +206,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/payroll-postings/unpost', [PayrollPostingController::class, 'unpost']);
 
     Route::get('/settings/satker-list', [SatkerController::class, 'index']);
-    Route::apiResource('pppk-pw-jabatan-mapping', PppkPwJabatanMappingController::class);
 
     // Master Pegawai & Keluarga (DBF)
     Route::prefix('master')->group(function () {

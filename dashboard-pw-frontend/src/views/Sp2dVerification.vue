@@ -167,10 +167,6 @@
               <status-chip :status="item.pppk" />
             </template>
 
-            <template v-slot:item.pppk_pw="{ item }">
-              <status-chip :status="item.pppk_pw" />
-            </template>
-
             <template v-slot:item.tpp="{ item }">
               <status-chip :status="item.tpp" />
             </template>
@@ -185,10 +181,6 @@
                 <td class="text-center pa-2">
                   <div class="text-caption">SIPD: {{ formatCurrency(summaryTotals.pppk.netto) }}</div>
                   <div class="text-caption text-primary">Peg: {{ summaryTotals.pppk.count }}</div>
-                </td>
-                <td class="text-center pa-2">
-                  <div class="text-caption">SIPD: {{ formatCurrency(summaryTotals.pppk_pw.netto) }}</div>
-                  <div class="text-caption text-primary">Peg: {{ summaryTotals.pppk_pw.count }}</div>
                 </td>
                 <td class="text-center pa-2">
                   <div class="text-caption">SIPD: {{ formatCurrency(summaryTotals.tpp.netto) }}</div>
@@ -1038,7 +1030,7 @@ const years = [2024, 2025, 2026]
 // Import Preview & Type selection
 const importDialog = ref(false)
 const importFile = ref(null)
-const importTargetType = ref('AUTO') // AUTO, PNS-INDUK, PPPK-INDUK, PPPK-PW-INDUK, TPP-INDUK
+const importTargetType = ref('AUTO') // AUTO, PNS-INDUK, PPPK-INDUK, TPP-INDUK
 const importPreview = ref([])
 const importSummary = ref(null)
 const previewLoading = ref(false)
@@ -1046,7 +1038,6 @@ const importTargetTypes = [
   { title: 'Deteksi Otomatis', value: 'AUTO' },
   { title: 'Gaji PNS (Induk)', value: 'PNS-INDUK' },
   { title: 'Gaji PPPK (Induk)', value: 'PPPK-INDUK' },
-  { title: 'Gaji PPPK-PW', value: 'PPPK-PW-INDUK' },
   { title: 'TPP / Tukin', value: 'TPP-INDUK' },
   { title: 'Register Potongan (Pajak/IWP)', value: 'POTONGAN' },
 ]
@@ -1115,7 +1106,6 @@ const headers = [
   { title: 'Kategori Gaji', key: 'jenis_gaji', align: 'center', sortable: true },
   { title: 'Gaji PNS', key: 'pns', align: 'center', sortable: false },
   { title: 'Gaji PPPK', key: 'pppk', align: 'center', sortable: false },
-  { title: 'Gaji PPPK-PW', key: 'pppk_pw', align: 'center', sortable: false },
   { title: 'TPP', key: 'tpp', align: 'center', sortable: false },
 ]
 
@@ -1440,12 +1430,11 @@ const summaryTotals = computed(() => {
   const totals = {
     pns: { netto: 0, internal: 0, count: 0 },
     pppk: { netto: 0, internal: 0, count: 0 },
-    pppk_pw: { netto: 0, internal: 0, count: 0 },
     tpp: { netto: 0, internal: 0, count: 0 }
   }
   
   items.value.forEach(item => {
-    ['pns', 'pppk', 'pppk_pw', 'tpp'].forEach(key => {
+    ['pns', 'pppk', 'tpp'].forEach(key => {
       totals[key].netto += item[key]?.netto || 0
       totals[key].internal += item[key]?.internal_amount || 0
       totals[key].count += item[key]?.count || 0

@@ -12,6 +12,14 @@ class MasterPegawai extends Model
     protected $table = 'master_pegawai';
     protected $guarded = [];
 
+    public const JENIS_PNS = 2;
+    public const JENIS_PPPK = 4;
+
+    public static function jenisLabel($kdJnsPeg): string
+    {
+        return (int) $kdJnsPeg === self::JENIS_PPPK ? 'PPPK' : 'PNS';
+    }
+
     public function keluarga()
     {
         return $this->hasMany(MasterKeluarga::class, 'nip', 'nip');

@@ -17,7 +17,7 @@
       <v-card v-else class="glass-card pa-5 mb-2 border-0" elevation="10">
         <div class="d-flex justify-space-between align-center mb-3">
           <div class="text-overline font-weight-black text-slate-500">TOTAL REALISASI BELANJA {{ currentYear }}</div>
-          <v-chip size="x-small" color="primary" variant="flat" class="font-weight-black px-2">PNS + PPPK + PW</v-chip>
+          <v-chip size="x-small" color="primary" variant="flat" class="font-weight-black px-2">PNS + PPPK</v-chip>
         </div>
         
         <!-- PNS Total -->
@@ -37,15 +37,6 @@
           </div>
           <v-progress-linear :model-value="(catStats.pppk.amount / catStats.total) * 100 || 0" color="teal" height="4" rounded></v-progress-linear>
         </div>
-
-        <!-- PW Total -->
-        <div>
-          <div class="d-flex justify-space-between align-center mb-1">
-            <span class="text-caption font-weight-bold text-orange">PPPK Paruh Waktu</span>
-            <span class="text-subtitle-1 font-weight-black text-slate-900">{{ formatCurrencyFull(catStats.pw.amount) }}</span>
-          </div>
-          <v-progress-linear :model-value="(catStats.pw.amount / catStats.total) * 100 || 0" color="orange" height="4" rounded></v-progress-linear>
-        </div>
       </v-card>
     </div>
 
@@ -58,25 +49,18 @@
           </v-col>
         </template>
         <template v-else>
-          <v-col cols="4">
+          <v-col cols="6">
             <v-card class="stat-mini-card pa-3 text-center h-100" elevation="2">
               <v-icon color="indigo" size="20" class="mb-1">mdi-account-tie</v-icon>
               <div class="text-subtitle-2 font-weight-black text-slate-900">{{ catStats.pns.emp.toLocaleString() }}</div>
               <div class="text-xxxs text-slate-500 font-weight-bold">PNS</div>
             </v-card>
           </v-col>
-          <v-col cols="4">
+          <v-col cols="6">
             <v-card class="stat-mini-card pa-3 text-center h-100" elevation="2">
               <v-icon color="teal" size="20" class="mb-1">mdi-account-hard-hat</v-icon>
               <div class="text-subtitle-2 font-weight-black text-slate-900">{{ catStats.pppk.emp.toLocaleString() }}</div>
               <div class="text-xxxs text-slate-500 font-weight-bold">PPPK</div>
-            </v-card>
-          </v-col>
-          <v-col cols="4">
-            <v-card class="stat-mini-card pa-3 text-center h-100" elevation="2">
-              <v-icon color="orange" size="20" class="mb-1">mdi-account-clock</v-icon>
-              <div class="text-subtitle-2 font-weight-black text-slate-900">{{ catStats.pw.emp.toLocaleString() }}</div>
-              <div class="text-xxxs text-slate-500 font-weight-bold">PW</div>
             </v-card>
           </v-col>
         </template>
@@ -209,48 +193,6 @@
                     <span>Tunj. Profesi (TPP):</span>
                     <span class="text-slate-800 font-weight-bold">{{ formatCurrencyFull(row.breakdown.pppk.tpp) }}</span>
                   </div>
-                </div>
-              </div>
-              <v-divider class="mx-4 opacity-10 my-3"></v-divider>
-
-              <!-- PW Breakdown (Split) -->
-              <div v-if="row.breakdown.pw_apbd?.amount > 0" class="px-4 my-3">
-                <div class="d-flex justify-space-between align-center mb-1">
-                  <div class="d-flex align-center">
-                    <div class="cat-dot bg-orange mr-2"></div>
-                    <span class="text-caption font-weight-bold text-slate-800">PPPK-PW (APBD)</span>
-                  </div>
-                  <div class="text-right">
-                    <div class="text-body-2 font-weight-black text-slate-900">{{ formatCurrencyFull(row.breakdown.pw_apbd.amount) }}</div>
-                    <div class="text-caption text-slate-500">{{ row.breakdown.pw_apbd.employees }} Pegawai</div>
-                  </div>
-                </div>
-              </div>
-
-              <v-divider v-if="row.breakdown.pw_apbd?.amount > 0 && row.breakdown.pw_blud?.amount > 0" class="mx-4 opacity-10 my-3"></v-divider>
-
-              <div v-if="row.breakdown.pw_blud?.amount > 0" class="px-4 my-3">
-                <div class="d-flex justify-space-between align-center mb-1">
-                  <div class="d-flex align-center">
-                    <div class="cat-dot bg-teal mr-2"></div>
-                    <span class="text-caption font-weight-bold text-slate-800">PPPK-PW (BLUD)</span>
-                  </div>
-                  <div class="text-right">
-                    <div class="text-body-2 font-weight-black text-slate-900">{{ formatCurrencyFull(row.breakdown.pw_blud.amount) }}</div>
-                    <div class="text-caption text-slate-500">{{ row.breakdown.pw_blud.employees }} Pegawai</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Fallback for legacy data -->
-              <div v-if="!row.breakdown.pw_apbd && !row.breakdown.pw_blud && row.breakdown.pw" class="d-flex justify-space-between align-center px-4 mt-3 mb-2">
-                <div class="d-flex align-center">
-                  <div class="cat-dot bg-orange mr-2"></div>
-                  <span class="text-caption font-weight-bold text-slate-800">PPPK PARUH WAKTU</span>
-                </div>
-                <div class="text-right">
-                  <div class="text-body-2 font-weight-black text-slate-900">{{ formatCurrencyFull(row.breakdown.pw.amount) }}</div>
-                  <div class="text-caption text-slate-500">{{ row.breakdown.pw.employees }} Pegawai</div>
                 </div>
               </div>
             </div>

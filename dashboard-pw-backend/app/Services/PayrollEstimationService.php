@@ -199,38 +199,20 @@ class PayrollEstimationService
      */
     public function getPppkPwEstimationSummary()
     {
-        $settings = $this->getSettings();
-        
-        // Retirement cutoff logic
-        $retirementAge = 58;
-        $cutoffBirthDate = \Carbon\Carbon::now()->subYears($retirementAge);
-        
-        $query = \App\Models\PegawaiPw::whereDate('tgl_lahir', '>=', $cutoffBirthDate->format('Y-m-d'));
-        
-        $totalGajiPokok = (clone $query)->sum('gapok');
-        $totalTunjangan = (clone $query)->sum('tunjangan');
-        $totalPegawai = (clone $query)->count();
-        
-        $totalBpjsBase = (clone $query)->sum(DB::raw("LEAST(GREATEST(IFNULL(gapok, 0), {$settings['ump_kalsel']}), {$settings['bpjs_cap']})"));
-
-        $estJkk = $totalGajiPokok * ($settings['jkk_percent'] / 100);
-        $estJkm = $totalGajiPokok * ($settings['jkm_percent'] / 100);
-        $estBpjs = $totalBpjsBase * ($settings['bpjs_percent'] / 100);
-
         return [
             'period' => [
                 'month' => (int) date('n'),
                 'year' => (int) date('Y')
             ],
-            'employees_count' => $totalPegawai,
-            'total_gaji_pokok' => (float) $totalGajiPokok,
-            'total_tunjangan' => (float) $totalTunjangan,
-            'settings' => $settings,
+            'employees_count' => 0,
+            'total_gaji_pokok' => 0.0,
+            'total_tunjangan' => 0.0,
+            'settings' => $this->getSettings(),
             'estimation' => [
-                'jkk_amount' => round($estJkk, 2),
-                'jkm_amount' => round($estJkm, 2),
-                'bpjs_kesehatan_amount' => round($estBpjs, 2),
-                'total_amount' => round($totalGajiPokok + $totalTunjangan + $estJkk + $estJkm, 2)
+                'jkk_amount' => 0,
+                'jkm_amount' => 0,
+                'bpjs_kesehatan_amount' => 0,
+                'total_amount' => 0
             ]
         ];
     }
@@ -240,43 +222,7 @@ class PayrollEstimationService
      */
     public function getPppkPwEstimationSkpdDetails()
     {
-        $settings = $this->getSettings();
-        
-        $retirementAge = 58;
-        $cutoffBirthDate = \Carbon\Carbon::now()->subYears($retirementAge);
-        
-        return \App\Models\PegawaiPw::select(
-            'pegawai_pw.idskpd as id_skpd',
-            DB::raw('COALESCE(skpd.nama_skpd, pegawai_pw.skpd) as nama_skpd'),
-            DB::raw('COUNT(pegawai_pw.id) as employee_count'),
-            DB::raw('SUM(pegawai_pw.gapok) as total_gaji_pokok'),
-            DB::raw('SUM(pegawai_pw.tunjangan) as total_tunjangan'),
-            DB::raw("SUM(LEAST(GREATEST(IFNULL(gapok, 0), {$settings['ump_kalsel']}), {$settings['bpjs_cap']})) as total_bpjs_base")
-        )
-        ->leftJoin('skpd', 'pegawai_pw.idskpd', '=', 'skpd.id_skpd')
-        ->whereDate('tgl_lahir', '>=', $cutoffBirthDate->format('Y-m-d'))
-        ->groupBy('id_skpd', 'nama_skpd')
-        ->orderBy('nama_skpd')
-        ->get()
-        ->map(function ($item) use ($settings) {
-            $gapok = (float) $item->total_gaji_pokok;
-            $bpjsBase = (float) $item->total_bpjs_base;
-            $jkk = $gapok * ($settings['jkk_percent'] / 100);
-            $jkm = $gapok * ($settings['jkm_percent'] / 100);
-            $bpjs = $bpjsBase * ($settings['bpjs_percent'] / 100);
-
-            return [
-                'id_skpd' => $item->id_skpd,
-                'nama_skpd' => $item->nama_skpd,
-                'employee_count' => (int) $item->employee_count,
-                'total_gaji_pokok' => $gapok,
-                'total_tunjangan' => (float) $item->total_tunjangan,
-                'tunjangan_jkk' => round($jkk, 2),
-                'tunjangan_jkm' => round($jkm, 2),
-                'bpjs_kesehatan' => round($bpjs, 2),
-                'total_estimation' => round($gapok + (float)$item->total_tunjangan + $jkk + $jkm, 2)
-            ];
-        });
+        return collect([]);
     }
 
     /**
@@ -284,57 +230,7 @@ class PayrollEstimationService
      */
     public function getPppkPwEstimationRekeningDetails()
     {
-        $settings = $this->getSettings();
-        
-        $retirementAge = 58;
-        $cutoffBirthDate = \Carbon\Carbon::now()->subYears($retirementAge);
-        
-        $mappings = DB::table('pppk_pw_jabatan_mappings')->orderBy('order_weight', 'desc')->get();
-        if ($mappings->isEmpty()) return collect([]);
-
-        $caseSql = "CASE ";
-        foreach ($mappings as $m) {
-            $caseSql .= "WHEN pegawai_pw.jabatan LIKE '%" . addslashes($m->keyword) . "%' THEN " . $m->id . " ";
-        }
-        $caseSql .= "ELSE 0 END";
-
-        return DB::table('pegawai_pw')
-            ->select(
-                DB::raw("$caseSql as mapping_id"),
-                DB::raw('COALESCE(m.nama_kelompok, "Lainnya") as nama_kelompok'),
-                DB::raw('COALESCE(m.kode_rekening, "-") as kode_rekening'),
-                DB::raw('COUNT(pegawai_pw.id) as employee_count'),
-                DB::raw('SUM(pegawai_pw.gapok) as total_gaji_pokok'),
-                DB::raw('SUM(pegawai_pw.tunjangan) as total_tunjangan'),
-                DB::raw("SUM(LEAST(GREATEST(IFNULL(gapok, 0), {$settings['ump_kalsel']}), {$settings['bpjs_cap']})) as total_bpjs_base")
-            )
-            ->leftJoin('pppk_pw_jabatan_mappings as m', DB::raw("($caseSql)"), '=', 'm.id')
-            ->whereDate('tgl_lahir', '>=', $cutoffBirthDate->format('Y-m-d'))
-            ->groupBy('mapping_id', 'm.nama_kelompok', 'm.kode_rekening', 'm.order_weight')
-            ->orderBy('m.order_weight', 'desc')
-            ->orderBy('m.nama_kelompok', 'asc')
-            ->get()
-            ->map(function ($item) use ($settings) {
-                $gapok = (float) $item->total_gaji_pokok;
-                $tunj = (float) $item->total_tunjangan;
-                $bpjsBase = (float) $item->total_bpjs_base;
-                $jkk = $gapok * ($settings['jkk_percent'] / 100);
-                $jkm = $gapok * ($settings['jkm_percent'] / 100);
-                $bpjs = $bpjsBase * ($settings['bpjs_percent'] / 100);
-
-                return [
-                    'mapping_id' => $item->mapping_id,
-                    'nama_kelompok' => $item->nama_kelompok,
-                    'kode_rekening' => $item->kode_rekening,
-                    'employee_count' => (int) $item->employee_count,
-                    'total_gaji_pokok' => $gapok,
-                    'total_tunjangan' => $tunj,
-                    'tunjangan_jkk' => round($jkk, 2),
-                    'tunjangan_jkm' => round($jkm, 2),
-                    'bpjs_kesehatan' => round($bpjs, 2),
-                    'total_estimation' => round($gapok + $tunj + $jkk + $jkm, 2)
-                ];
-            });
+        return collect([]);
     }
 
     /**
@@ -342,47 +238,7 @@ class PayrollEstimationService
      */
     public function getPppkPwEstimationDetails($idskpd = null)
     {
-        $settings = $this->getSettings();
-        
-        $retirementAge = 58;
-        $cutoffBirthDate = \Carbon\Carbon::now()->subYears($retirementAge);
-        
-        $query = \App\Models\PegawaiPw::whereDate('tgl_lahir', '>=', $cutoffBirthDate->format('Y-m-d'));
-        if ($idskpd) {
-            $query->where('idskpd', $idskpd);
-        }
-
-        $employees = $query->leftJoin('skpd', 'pegawai_pw.idskpd', '=', 'skpd.id_skpd')
-            ->leftJoin('master_pegawai as mp', 'pegawai_pw.nip', '=', 'mp.nip')
-            ->leftJoin('ref_eselon as re', 'mp.kdeselon', '=', 're.kd_eselon')
-            ->select(
-                'pegawai_pw.*',
-                DB::raw('COALESCE(skpd.nama_skpd, pegawai_pw.skpd) as resolved_skpd_name'),
-                DB::raw('CASE WHEN mp.kdfungsi = "00000" THEN re.uraian ELSE pegawai_pw.jabatan END as resolved_jabatan_name')
-            )
-            ->orderBy('resolved_skpd_name')
-            ->orderBy('pegawai_pw.nama')
-            ->get();
-
-        return $employees->map(function ($emp) use ($settings) {
-            $gapok = (float) $emp->gapok;
-            $tunj = (float) $emp->tunjangan;
-            $bpjsBase = min(max($gapok, (float)$settings['ump_kalsel']), (float)$settings['bpjs_cap']);
-            
-            return [
-                'nip' => $emp->nip,
-                'nama' => $emp->nama,
-                'jabatan' => $emp->resolved_jabatan_name ?? $emp->jabatan,
-                'skpd' => $emp->resolved_skpd_name ?? '',
-                'gaji_pokok' => $gapok,
-                'tunjangan' => $tunj,
-                'bpjs_base' => $bpjsBase,
-                'jkk' => round($gapok * ($settings['jkk_percent'] / 100), 2),
-                'jkm' => round($gapok * ($settings['jkm_percent'] / 100), 2),
-                'bpjs_kesehatan' => round($bpjsBase * ($settings['bpjs_percent'] / 100), 2),
-                'total_estimation' => round($gapok + $tunj + ($gapok * ($settings['jkk_percent'] / 100)) + ($gapok * ($settings['jkm_percent'] / 100)), 2)
-            ];
-        });
+        return collect([]);
     }
 
     /**

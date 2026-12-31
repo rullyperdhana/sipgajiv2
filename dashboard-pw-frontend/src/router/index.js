@@ -1,9 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Login from '../views/Login.vue'
-import Dashboard from '../views/Dashboard.vue'
-import EmployeeList from '../views/EmployeeList.vue'
-import SkpdList from '../views/SkpdList.vue'
-import PaymentList from '../views/PaymentList.vue'
 
 const router = createRouter({
     history: createWebHistory(),
@@ -31,34 +27,14 @@ const router = createRouter({
             redirect: '/welcome',
         },
         {
+            path: '/dashboard',
+            redirect: '/welcome',
+        },
+        {
             path: '/welcome',
             name: 'Welcome',
             component: () => import('../views/Welcome.vue'),
             meta: { requiresAuth: true, breadcrumb: 'Selamat Datang' },
-        },
-        {
-            path: '/dashboard-pppk-pw',
-            name: 'DashboardPPPKPW',
-            component: Dashboard,
-            meta: { requiresAuth: true, breadcrumb: 'Dashboard PPPK-PW', app_access: 'pppk-pw-thr' },
-        },
-        {
-            path: '/employees',
-            name: 'Employees',
-            component: EmployeeList,
-            meta: { requiresAuth: true, breadcrumb: 'Daftar Pegawai', app_access: 'employees' },
-        },
-        {
-            path: '/payments',
-            name: 'Payments',
-            component: PaymentList,
-            meta: { requiresAuth: true, breadcrumb: 'Pembayaran', app_access: 'payments' },
-        },
-        {
-            path: '/skpd',
-            name: 'Skpd',
-            component: SkpdList,
-            meta: { requiresAuth: true, breadcrumb: 'Daftar SKPD', app_access: 'skpd' },
         },
         {
             path: '/reports/skpd-monthly',
@@ -83,19 +59,6 @@ const router = createRouter({
             name: 'PnsDashboard',
             component: () => import('../views/PnsDashboard.vue'),
             meta: { requiresAuth: true, breadcrumb: 'Dashboard PNS & PPPK', app_access: 'pns' },
-        },
-        {
-            path: '/reports/pppk-pw-monthly',
-            name: 'PppkPwMonthlyReport',
-            component: () => import('../views/PppkPwMonthlyReport.vue'),
-            meta: { requiresAuth: true, breadcrumb: 'Laporan Bulanan PW', app_access: 'pppk-pw-thr' },
-        },
-        {
-            path: '/reports/pppk-pw-periodic',
-            name: 'PppkPwPeriodicReport',
-            component: () => import('../views/PeriodicReport.vue'),
-            props: { forcedType: 'pw' },
-            meta: { requiresAuth: true, breadcrumb: 'Laporan Periodik PW', app_access: 'pppk-pw-thr' },
         },
         {
             path: '/tpp/upload',
@@ -126,12 +89,6 @@ const router = createRouter({
             name: 'SkpdMapping',
             component: () => import('../views/Settings/SkpdMapping.vue'),
             meta: { requiresAuth: true, breadcrumb: 'Pemetaan SKPD', app_access: 'skpd-mapping' },
-        },
-        {
-            path: '/settings/pppk-pw-mapping',
-            name: 'PppkPwJabatanMapping',
-            component: () => import('../views/Settings/PppkPwJabatanMapping.vue'),
-            meta: { requiresAuth: true, breadcrumb: 'Mapping Jabatan PW', app_access: 'pppk-pw-thr' },
         },
         {
             path: '/settings/tax-status',
@@ -194,18 +151,6 @@ const router = createRouter({
             meta: { requiresAuth: true, breadcrumb: 'Trace Gaji Pegawai', app_access: 'employee-trace' },
         },
         {
-            path: '/bpjs-rekon',
-            name: 'BpjsRekon',
-            component: () => import('../views/BpjsRekon.vue'),
-            meta: { requiresAuth: true, breadcrumb: 'Rekon BPJS 4%', app_access: 'bpjs-rekon' },
-        },
-        {
-            path: '/settings/sumber-dana',
-            name: 'SumberDanaSetting',
-            component: () => import('../views/SumberDanaSetting.vue'),
-            meta: { requiresAuth: true, breadcrumb: 'Sumber Dana SKPD', app_access: 'sumber-dana' },
-        },
-        {
             path: '/posting-data',
             name: 'PostingData',
             component: () => import('../views/PostingData.vue'),
@@ -216,18 +161,6 @@ const router = createRouter({
             name: 'MasterPegawai',
             component: () => import('../views/MasterPegawai.vue'),
             meta: { requiresAuth: true, breadcrumb: 'Master Pegawai', app_access: 'master-pegawai' },
-        },
-        {
-            path: '/reports/thr-pppk-pw',
-            name: 'ThrPppkPw',
-            component: () => import('../views/PppkPwThr.vue'),
-            meta: { requiresAuth: true, breadcrumb: 'THR PPPK-PW', app_access: 'pppk-pw-thr' },
-        },
-        {
-            path: '/reports/gaji-13-pppk-pw',
-            name: 'Gaji13PppkPw',
-            component: () => import('../views/Gaji13PppkPw.vue'),
-            meta: { requiresAuth: true, breadcrumb: 'Gaji 13 PPPK-PW', app_access: 'pppk-pw-thr' },
         },
         {
             path: '/settings/maintenance',

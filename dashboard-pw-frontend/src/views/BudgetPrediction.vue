@@ -193,11 +193,10 @@ import api from '../api'
 
 const loading = ref(false)
 const growthFactor = ref(5)
-const category = ref('pw')
+const category = ref('pns')
 const data = ref(null)
 
 const categories = [
-  { title: 'PPPK Paruh Waktu (PW)', value: 'pw' },
   { title: 'PNS', value: 'pns' },
   { title: 'PPPK Penuh Waktu', value: 'pppk' }
 ]

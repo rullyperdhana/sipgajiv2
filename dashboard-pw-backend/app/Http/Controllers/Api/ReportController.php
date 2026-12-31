@@ -7,7 +7,6 @@ use App\Exports\PaidSkpdExport;
 use App\Exports\PaidEmployeesExport;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
-use App\Models\Payment;
 use App\Models\Skpd;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -716,33 +715,22 @@ class ReportController extends Controller
         $parts = [];
         $params = [];
 
-        // --- PPPK-PW (Paruh Waktu) --- from tb_payment_detail
+        // PPPK-PW removed
         if ($type === 'pw') {
-            $sumberDana = $request->sumber_dana;
-            $sumberDanaFilter = "";
-            if ($sumberDana && $sumberDana !== 'Semua') {
-                $sumberDanaFilter = " AND pw.sumber_dana = " . DB::getPdo()->quote($sumberDana);
-            }
-
-            $parts[] = "
-                SELECT
-                    s.kode_skpd COLLATE utf8mb4_unicode_ci AS kode_skpd,
-                    s.nama_skpd,
-                    pw.sumber_dana,
-                    COUNT(DISTINCT pw.id) AS employee_count,
-                    SUM(IFNULL(pd.gaji_pokok, 0))    AS total_gaji_pokok,
-                    SUM(IFNULL(pd.pajak, 0))         AS total_pajak,
-                    SUM(IFNULL(pd.iwp, 0))           AS total_iwp,
-                    SUM(IFNULL(pd.tunjangan, 0))     AS total_tunjangan,
-                    SUM(IFNULL(pd.pajak, 0) + IFNULL(pd.iwp, 0) + IFNULL(pd.potongan, 0)) AS total_potongan,
-                    SUM(IFNULL(pd.total_amoun, 0))   AS total_bersih
-                FROM tb_payment_detail pd
-                JOIN pegawai_pw pw ON pd.employee_id = pw.id
-                JOIN skpd s        ON pw.idskpd = s.id_skpd
-                JOIN tb_payment p  ON pd.payment_id = p.id
-                WHERE p.month = ? AND p.year = ? {$idFilter} {$sumberDanaFilter}
-                GROUP BY s.id_skpd, s.kode_skpd, s.nama_skpd, pw.sumber_dana";
-            $params = array_merge($params, [$month, $year]);
+            return response()->json([
+                'success' => true,
+                'data' => [],
+                'meta' => [
+                    'month' => $month,
+                    'year' => $year,
+                    'type' => $type,
+                    'total_skpd' => 0,
+                    'total_employees' => 0,
+                    'total_gaji_pokok' => 0,
+                    'total_potongan' => 0,
+                    'grand_total' => 0,
+                ]
+            ]);
         }
 
         $unionSql = implode("\n UNION ALL \n", $parts);
@@ -805,7 +793,7 @@ class ReportController extends Controller
         }
 
         // Get all mappings
-        $mappings = \App\Models\PppkPwJabatanMapping::orderBy('order_weight', 'desc')->get();
+        $mappings = collect();
         
         if ($mappings->isEmpty()) {
             return response()->json([
@@ -1600,25 +1588,23 @@ class ReportController extends Controller
                 $sumberDanaFilter = " AND pw.sumber_dana = " . DB::getPdo()->quote($sumberDana);
             }
 
-            $parts[] = "
-                SELECT
-                    s.kode_skpd COLLATE utf8mb4_unicode_ci AS kode_skpd,
-                    s.nama_skpd,
-                    pw.sumber_dana,
-                    COUNT(DISTINCT pw.id) AS employee_count,
-                    SUM(IFNULL(pd.gaji_pokok, 0))    AS total_gaji_pokok,
-                    SUM(IFNULL(pd.pajak, 0))         AS total_pajak,
-                    SUM(IFNULL(pd.iwp, 0))           AS total_iwp,
-                    SUM(IFNULL(pd.tunjangan, 0))     AS total_tunjangan,
-                    SUM(IFNULL(pd.pajak, 0) + IFNULL(pd.iwp, 0) + IFNULL(pd.potongan, 0)) AS total_potongan,
-                    SUM(IFNULL(pd.total_amoun, 0))   AS total_bersih
-                FROM tb_payment_detail pd
-                JOIN pegawai_pw pw ON pd.employee_id = pw.id
-                JOIN skpd s        ON pw.idskpd = s.id_skpd
-                JOIN tb_payment p  ON pd.payment_id = p.id
-                WHERE p.month BETWEEN ? AND ? AND p.year = ? {$idFilter} {$sumberDanaFilter}
-                GROUP BY s.id_skpd, s.kode_skpd, s.nama_skpd, pw.sumber_dana";
-            $params = array_merge($params, [$monthFrom, $monthTo, $year]);
+            return response()->json([
+                'success' => true,
+                'data' => [],
+                'meta' => [
+                    'month_from' => $monthFrom,
+                    'month_to' => $monthTo,
+                    'year' => $year,
+                    'type' => $type,
+                    'jenis_gaji' => $jenisGaji,
+                    'sumber_dana' => $request->sumber_dana ?? 'Semua',
+                    'total_skpd' => 0,
+                    'total_employees' => 0,
+                    'total_gaji_pokok' => 0,
+                    'total_potongan' => 0,
+                    'grand_total' => 0,
+                ]
+            ]);
         }
 
         $unionSql = implode("\n UNION ALL \n", $parts);
@@ -1888,24 +1874,7 @@ class ReportController extends Controller
             ->groupBy('tpp_details.instansi_upt')
             ->get()->keyBy('instansi_upt');
             
-        $pwData = DB::table('tb_payment_detail')
-            ->join('tb_payment as p', 'tb_payment_detail.payment_id', '=', 'p.id')
-            ->join('pegawai_pw as pw', 'tb_payment_detail.employee_id', '=', 'pw.id')
-            ->leftJoin('master_pegawai_rekon', 'pw.nip', '=', 'master_pegawai_rekon.nip')
-            ->select(
-                DB::raw("COALESCE(master_pegawai_rekon.skpd, pw.skpd) as instansi_upt"),
-                DB::raw("SUM(CASE WHEN master_pegawai_rekon.jenis NOT IN ('GURU', 'KESEHATAN') THEN 1 ELSE 0 END) as pppk_pw_umum"),
-                DB::raw("SUM(CASE WHEN master_pegawai_rekon.jenis = 'GURU' THEN 1 ELSE 0 END) as pppk_pw_guru"),
-                DB::raw("SUM(CASE WHEN master_pegawai_rekon.jenis = 'KESEHATAN' THEN 1 ELSE 0 END) as pppk_pw_nakes"),
-                
-                DB::raw("SUM(CASE WHEN master_pegawai_rekon.jenis NOT IN ('GURU', 'KESEHATAN') THEN tb_payment_detail.total_amoun ELSE 0 END) as rp_pppk_pw_umum"),
-                DB::raw("SUM(CASE WHEN master_pegawai_rekon.jenis = 'GURU' THEN tb_payment_detail.total_amoun ELSE 0 END) as rp_pppk_pw_guru"),
-                DB::raw("SUM(CASE WHEN master_pegawai_rekon.jenis = 'KESEHATAN' THEN tb_payment_detail.total_amoun ELSE 0 END) as rp_pppk_pw_nakes")
-            )
-            ->where('p.month', $month)
-            ->where('p.year', $year)
-            ->groupBy(DB::raw("COALESCE(master_pegawai_rekon.skpd, pw.skpd)"))
-            ->get()->keyBy('instansi_upt');
+        $pwData = collect();
             
         $all_instansi = $tppData->keys()->merge($pwData->keys())->unique()->sort();
         

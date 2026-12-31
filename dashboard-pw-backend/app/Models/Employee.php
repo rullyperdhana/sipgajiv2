@@ -114,13 +114,6 @@ class Employee extends Model
         return $this->hasOne(User::class, 'nip', 'nip');
     }
 
-    /**
-     * Relasi ke PaymentDetail
-     */
-    public function paymentDetails()
-    {
-        return $this->hasMany(PaymentDetail::class, 'employee_id', 'id');
-    }
 
     /**
      * Relasi ke EmployeeDocument

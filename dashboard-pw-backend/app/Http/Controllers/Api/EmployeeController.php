@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\EmployeeDocument;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -18,49 +19,40 @@ class EmployeeController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Employee::query()->with(['skpd', 'documents']);
+        $query = DB::table('master_pegawai as m')
+            ->leftJoin('skpd as s', 'm.kdskpd', '=', DB::raw('s.kode_skpd COLLATE utf8mb4_unicode_ci'))
+            ->select('m.id', 'm.nip', 'm.nama', 'm.kdskpd', 'm.kdjenkel', 'm.kd_jns_peg', 'm.kdstapeg', 'm.kdfungsi', 's.nama_skpd');
 
-        // Filter status
-        if ($request->has('status') && $request->status !== 'Semua') {
-            $query->where('status', $request->status);
-        }
-        
-        if ($request->has('status_code')) {
-            $query->where('status', $request->status_code);
-        }
-
-        // Filter gender
-        if ($request->has('gender') && $request->gender !== 'Semua') {
-            $value = $request->gender === 'Laki-laki' ? 'LAKI - LAKI' : 'PEREMPUAN';
-            $query->where('jk', $value);
+        $user = $request->user();
+        if ($user && !$user->isSuperAdmin()) {
+            $query->whereIn('m.kdskpd', $user->getAccessibleSkpdCodes());
+        } elseif ($request->filled('skpd_id')) {
+            $query->where('m.kdskpd', $request->skpd_id);
         }
 
-        // Filter berdasarkan SKPD (untuk admin_skpd atau request global)
-        if ($request->user()->isAdminSkpd()) {
-            $query->where('idskpd', $request->user()->institution);
-        } elseif ($request->has('skpd_id')) {
-            $query->where('idskpd', $request->skpd_id);
-        }
-
-        // Search
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('nama', 'like', "%{$search}%")
-                    ->orWhere('nip', 'like', "%{$search}%")
-                    ->orWhere('nik', 'like', "%{$search}%");
+                $q->where('m.nama', 'like', "%{$search}%")
+                    ->orWhere('m.nip', 'like', "%{$search}%");
             });
         }
 
-        // Clone query for stats before pagination
         $statsQuery = clone $query;
         $stats = [
             'total' => $statsQuery->count(),
-            'male' => (clone $statsQuery)->where('jk', 'LAKI - LAKI')->count(),
-            'female' => (clone $statsQuery)->where('jk', 'PEREMPUAN')->count(),
+            'male' => (clone $statsQuery)->where('m.kdjenkel', '1')->count(),
+            'female' => (clone $statsQuery)->where('m.kdjenkel', '2')->count(),
         ];
 
-        $employees = $query->paginate($request->per_page ?? 15);
+        $employees = $query->orderBy('m.nama')->paginate($request->per_page ?? 15);
+        $employees->getCollection()->transform(function ($emp) {
+            $emp->skpd = $emp->nama_skpd ? ['nama_skpd' => $emp->nama_skpd] : null;
+            $emp->jabatan = \App\Models\MasterPegawai::jenisLabel($emp->kd_jns_peg);
+            $emp->status = 'Aktif';
+            $emp->documents = [];
+            return $emp;
+        });
 
         return response()->json([
             'success' => true,
@@ -116,7 +108,7 @@ class EmployeeController extends Controller
             return $pdf->download($filename . '.pdf');
         }
 
-        return Excel::download(new \App\Exports\PppkPwExport($employees), $filename . '.xlsx');
+        return response()->json(['success' => false, 'message' => 'Export PPPK-PW sudah dinonaktifkan. Gunakan export pada menu Data Gaji PNS/PPPK.'], 410);
     }
 
     /**
@@ -124,12 +116,9 @@ class EmployeeController extends Controller
      */
     public function show($id)
     {
-        $employee = Employee::with(['skpd', 'user', 'paymentDetails.payment'])
-            ->findOrFail($id);
-
         return response()->json([
             'success' => true,
-            'data' => $employee,
+            'data' => $this->findMasterEmployee($id),
         ]);
     }
 
@@ -231,15 +220,9 @@ class EmployeeController extends Controller
         $oldNip = $employee->nip;
         $employee->update($validated);
 
-        // Jika NIP berubah, sinkronkan ke tabel-tabel terkait PPPK PW
+        // Jika NIP berubah, sinkronkan ke tabel users
         if (!empty($validated['nip']) && $oldNip && $validated['nip'] !== $oldNip) {
             $newNip = $validated['nip'];
-            if (\Illuminate\Support\Facades\Schema::hasTable('thr_pppk_pw')) {
-                \Illuminate\Support\Facades\DB::table('thr_pppk_pw')->where('nip', $oldNip)->update(['nip' => $newNip]);
-            }
-            if (\Illuminate\Support\Facades\Schema::hasTable('extra_payroll_pppk_pw')) {
-                \Illuminate\Support\Facades\DB::table('extra_payroll_pppk_pw')->where('nip', $oldNip)->update(['nip' => $newNip]);
-            }
             if (\Illuminate\Support\Facades\Schema::hasTable('users')) {
                 \Illuminate\Support\Facades\DB::table('users')->where('nip', $oldNip)->update(['nip' => $newNip]);
             }
@@ -273,32 +256,50 @@ class EmployeeController extends Controller
     /**
      * Get payroll history for a specific employee
      */
+    private function findMasterEmployee($id)
+    {
+        $employee = DB::table('master_pegawai as m')
+            ->leftJoin('skpd as s', 'm.kdskpd', '=', DB::raw('s.kode_skpd COLLATE utf8mb4_unicode_ci'))
+            ->select('m.id', 'm.nip', 'm.nama', 'm.kdskpd', 'm.kd_jns_peg', 's.nama_skpd')
+            ->where('m.id', $id)
+            ->first();
+
+        abort_if(!$employee, 404, 'Pegawai tidak ditemukan');
+
+        $employee->jabatan = \App\Models\MasterPegawai::jenisLabel($employee->kd_jns_peg);
+        $employee->skpd = (object) ['nama_skpd' => $employee->nama_skpd ?? '-'];
+
+        return $employee;
+    }
+
+    private function getPayrollHistoryRows($nip)
+    {
+        $map = fn ($row, $jenisPegawai) => (object) [
+            'id' => $jenisPegawai . '-' . $row->id,
+            'month' => (int) $row->bulan,
+            'year' => (int) $row->tahun,
+            'gaji_pokok' => (float) ($row->gaji_pokok ?? 0),
+            'tunjangan' => (float) (($row->kotor ?? 0) - ($row->gaji_pokok ?? 0)),
+            'potongan' => (float) ($row->total_potongan ?? 0),
+            'pajak' => (float) ($row->pot_pph ?? 0),
+            'iwp' => (float) ($row->pot_iwp ?? 0),
+            'total_bersih' => (float) ($row->bersih ?? 0),
+            'notes' => trim($jenisPegawai . ' · ' . ($row->jenis_gaji ?? 'Induk')),
+            'created_at' => $row->created_at ?? null,
+        ];
+
+        $pns = DB::table('gaji_pns')->where('nip', $nip)->get()->map(fn ($r) => $map($r, 'PNS'));
+        $pppk = DB::table('gaji_pppk')->where('nip', $nip)->get()->map(fn ($r) => $map($r, 'PPPK'));
+
+        return $pns->concat($pppk)
+            ->sortByDesc(fn ($item) => $item->year * 100 + $item->month)
+            ->values();
+    }
+
     public function payrollHistory($id)
     {
-        $employee = Employee::with('skpd')->findOrFail($id);
-
-        $history = \App\Models\PaymentDetail::with('payment')
-            ->where('employee_id', $id)
-            ->get()
-            ->map(function ($detail) {
-                return [
-                    'id' => $detail->id,
-                    'month' => $detail->payment->month,
-                    'year' => $detail->payment->year,
-                    'gaji_pokok' => $detail->gaji_pokok,
-                    'tunjangan' => $detail->tunjangan,
-                    'potongan' => $detail->potongan,
-                    'pajak' => $detail->pajak,
-                    'iwp' => $detail->iwp,
-                    'total_bersih' => $detail->total_amoun,
-                    'notes' => $detail->notes,
-                    'created_at' => $detail->created_at->format('Y-m-d H:i:s'),
-                ];
-            })
-            ->sortByDesc(function ($item) {
-                return $item['year'] * 100 + $item['month'];
-            })
-            ->values();
+        $employee = $this->findMasterEmployee($id);
+        $history = $this->getPayrollHistoryRows($employee->nip);
 
         return response()->json([
             'success' => true,
@@ -312,11 +313,10 @@ class EmployeeController extends Controller
      */
     public function gpokHistory($id)
     {
-        $employee = Employee::findOrFail($id);
+        $employee = $this->findMasterEmployee($id);
 
         $history = \App\Models\HistoryGajiPokok::where('nip', $employee->nip)
-            ->orderBy('tahun', 'desc')
-            ->orderBy('bulan', 'desc')
+            ->orderBy('tmt_berlaku', 'desc')
             ->get();
 
         return response()->json([
@@ -330,14 +330,8 @@ class EmployeeController extends Controller
      */
     public function exportIndividualPayroll($id)
     {
-        $employee = Employee::with('skpd')->findOrFail($id);
-
-        $history = \App\Models\PaymentDetail::with('payment')
-            ->where('employee_id', $id)
-            ->get()
-            ->sortByDesc(function ($detail) {
-                return $detail->payment->year * 100 + $detail->payment->month;
-            });
+        $employee = $this->findMasterEmployee($id);
+        $history = $this->getPayrollHistoryRows($employee->nip);
 
         $pdf = Pdf::loadView('exports.individual-payroll-pdf', [
             'employee' => $employee,
@@ -564,9 +558,6 @@ class EmployeeController extends Controller
             ['table' => 'tpg_data', 'column' => 'nip', 'label' => 'Data TPG (Sertifikasi)'],
             ['table' => 'tax_statuses', 'column' => 'nip', 'label' => 'Status PTKP Pajak'],
             ['table' => 'pph21_calculations', 'column' => 'nip', 'label' => 'Kalkulasi PPh 21'],
-            ['table' => 'pegawai_pw', 'column' => 'nip', 'label' => 'Pegawai PW'],
-            ['table' => 'thr_pppk_pw', 'column' => 'nip', 'label' => 'THR PPPK PW'],
-            ['table' => 'extra_payroll_pppk_pw', 'column' => 'nip', 'label' => 'Gaji Tambahan PPPK PW'],
             ['table' => 'master_pegawai_rekon', 'column' => 'nip', 'label' => 'Master Pegawai Rekon'],
             ['table' => 'bkd_pegawai', 'column' => 'nip', 'label' => 'Data BKD Pegawai'],
             ['table' => 'users', 'column' => 'nip', 'label' => 'Akun Pengguna (ESS/User)'],
@@ -652,7 +643,7 @@ class EmployeeController extends Controller
         $newNip = trim($request->new_nip);
 
         // Cek apakah NIP baru sudah digunakan di tabel master
-        $conflictTables = ['master_pegawai', 'pegawai_pw'];
+        $conflictTables = ['master_pegawai'];
         foreach ($conflictTables as $table) {
             if (\Illuminate\Support\Facades\Schema::hasTable($table) && \Illuminate\Support\Facades\Schema::hasColumn($table, 'nip')) {
                 if (\Illuminate\Support\Facades\DB::table($table)->where('nip', $newNip)->exists()) {

@@ -28,8 +28,8 @@
 </head>
 <body>
     <div class="header">
-        <h2>Pencairan Daftar Penggajian Per Orang</h2>
-        <p>Pegawai PPPK Paruh Waktu</p>
+        <h2>Trace Daftar Penggajian Per Orang</h2>
+        <p>Pegawai PNS &amp; PPPK</p>
     </div>
 
     <div class="info-section">
@@ -87,17 +87,17 @@
                     $totalPot += $item->potongan;
                     $totalIwp += $item->iwp;
                     $totalPajak += $item->pajak;
-                    $totalBersih += $item->total_amoun;
+                    $totalBersih += $item->total_bersih;
                 @endphp
                 <tr>
                     <td class="text-center">{{ $index + 1 }}</td>
-                    <td class="text-left">{{ $months[$item->payment->month] ?? $item->payment->month }} {{ $item->payment->year }}</td>
+                    <td class="text-left">{{ $months[$item->month] ?? $item->month }} {{ $item->year }}</td>
                     <td>{{ number_format($item->gaji_pokok, 0, ',', '.') }}</td>
                     <td>{{ number_format($item->tunjangan, 0, ',', '.') }}</td>
                     <td>{{ number_format($item->potongan, 0, ',', '.') }}</td>
                     <td>{{ number_format($item->iwp, 0, ',', '.') }}</td>
                     <td>{{ number_format($item->pajak, 0, ',', '.') }}</td>
-                    <td>{{ number_format($item->total_amoun, 0, ',', '.') }}</td>
+                    <td>{{ number_format($item->total_bersih, 0, ',', '.') }}</td>
                 </tr>
             @empty
                 <tr>

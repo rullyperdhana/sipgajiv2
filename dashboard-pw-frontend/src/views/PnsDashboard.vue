@@ -15,8 +15,8 @@
                   <v-icon color="teal-darken-2" size="28">mdi-finance</v-icon>
                 </v-avatar>
                 <div>
-                  <h1 class="text-h4 font-weight-black tracking-tight text-high-emphasis">PNS & PPPK Dashboard</h1>
-                  <p class="text-subtitle-1 text-medium-emphasis">Financial analytics and personnel distribution trends</p>
+                  <h1 class="text-h4 font-weight-black tracking-tight text-high-emphasis">Dashboard PNS &amp; PPPK</h1>
+                  <p class="text-subtitle-1 text-medium-emphasis">Analitik belanja pegawai dan tren distribusi personil</p>
                 </div>
               </div>
             </v-col>
@@ -46,7 +46,7 @@
                     </v-card-text>
                     <v-divider></v-divider>
                     <v-card-actions class="pa-4 bg-light">
-                      <v-btn block color="teal-darken-1" variant="flat" size="large" rounded="lg" @click="fetchData(); fetchAnnualReport(); menu = false">
+                      <v-btn block color="teal-darken-1" variant="flat" size="large" rounded="lg" @click="fetchData(); if (showAnnualHistory) fetchAnnualReport(); menu = false">
                         Terapkan Filter
                       </v-btn>
                     </v-card-actions>
@@ -54,7 +54,8 @@
                 </v-menu>
               </div>
 
-              <v-btn icon="mdi-microsoft-excel" color="success" variant="tonal" @click="exportCombinedAllowance" :loading="exporting" title="Ekspor Excel" class="rounded-lg"></v-btn>
+              <v-btn icon="mdi-account-search-outline" color="primary" variant="tonal" to="/employee-trace" title="Trace Gaji Pegawai" class="rounded-lg"></v-btn>
+              <v-btn icon="mdi-microsoft-excel" color="success" variant="tonal" @click="exportCombinedAllowance" :loading="exporting" title="Ekspor Gabungan Excel" class="rounded-lg"></v-btn>
               <v-btn v-if="isSuperAdmin" color="primary" variant="flat" prepend-icon="mdi-plus" rounded="pill" class="px-6" @click="uploadDialog = true">
                 Upload Data
               </v-btn>
@@ -63,7 +64,7 @@
         </header>
 
         <!-- ═════════ TYPE SELECTOR ═════════ -->
-        <div class="type-selector-container mb-8">
+        <div class="type-selector-container mb-4">
           <v-tabs v-model="employeeType" color="teal-darken-1" align-tabs="start" class="type-tabs" @update:model-value="fetchData">
             <v-tab value="pns" class="text-capitalize px-6 h-100">
               <v-icon start size="18">mdi-account-tie</v-icon> PNS Standar
@@ -77,10 +78,38 @@
           </v-tabs>
         </div>
 
-        <div v-if="loading" class="dashboard-loader d-flex flex-column align-center justify-center py-16">
-          <v-progress-circular indeterminate color="teal" size="64" width="6"></v-progress-circular>
-          <span class="mt-4 text-overline text-slate-500">Synchronizing Financial Data...</span>
+        <!-- Active Filter Chips + Status -->
+        <div class="d-flex flex-wrap align-center mb-6" style="gap: 8px;">
+          <v-chip size="small" color="teal" variant="tonal" prepend-icon="mdi-calendar-outline">
+            {{ selectedMonthName }} {{ selectedYear }}
+          </v-chip>
+          <v-chip v-if="selectedJenisGajiFilter && selectedJenisGajiFilter !== 'Semua'" size="small" color="primary" variant="tonal" closable @click:close="selectedJenisGajiFilter = 'Semua'; fetchData()">
+            {{ selectedJenisGajiFilter }}
+          </v-chip>
+          <v-chip
+            size="small"
+            :color="isCurrentMonthPosted ? 'success' : 'grey'"
+            variant="tonal"
+            :prepend-icon="isCurrentMonthPosted ? 'mdi-lock-check-outline' : 'mdi-lock-open-outline'"
+          >
+            {{ isCurrentMonthPosted ? 'Terkunci (Posted)' : 'Draft' }}
+          </v-chip>
+          <v-chip v-if="totalBudgetYear > 0" size="small" color="indigo" variant="tonal" prepend-icon="mdi-wallet-outline" to="/budget/report">
+            Pagu {{ selectedYear }}: {{ formatCurrencyShort(totalBudgetYear) }}
+          </v-chip>
+          <v-btn v-if="selectedJenisGajiFilter && selectedJenisGajiFilter !== 'Semua'" size="x-small" variant="text" color="error" @click="resetFilters">
+            Reset Filter
+          </v-btn>
         </div>
+
+        <v-row v-if="loading" class="mb-6" dense>
+          <v-col v-for="i in 5" :key="'skel-kpi-' + i" cols="12" sm="6" md="3">
+            <v-skeleton-loader type="card" class="rounded-xl" height="140"></v-skeleton-loader>
+          </v-col>
+          <v-col cols="12">
+            <v-skeleton-loader type="image" class="rounded-xl mt-2" height="280"></v-skeleton-loader>
+          </v-col>
+        </v-row>
 
         <v-fade-transition mode="out-in">
           <div v-if="!loading" :key="employeeType">
@@ -120,7 +149,7 @@
                     <div class="kpi-value font-weight-black text-orange-darken-2 mb-1">
                       {{ formatCurrencyShort(employeeType === 'combined' ? combinedTotal.gross : stats?.total_gross_salary) }}
                     </div>
-                    <div class="text-caption text-medium-emphasis">Gross Payroll Before Deductions</div>
+                    <div class="text-caption text-medium-emphasis">Gaji kotor sebelum potongan</div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -137,7 +166,12 @@
                     <div class="kpi-value font-weight-black text-success mb-1">
                       {{ formatCurrencyShort(employeeType === 'combined' ? combinedTotal.net : stats?.total_net_salary) }}
                     </div>
-                    <div class="text-caption text-medium-emphasis">Net Payroll Disbursement</div>
+                    <div class="d-flex align-center justify-space-between">
+                      <span class="text-caption text-medium-emphasis">Total gaji bersih dibayarkan</span>
+                      <v-chip v-if="netMomDelta !== null" size="x-small" :color="netMomDelta >= 0 ? 'success' : 'error'" variant="tonal" class="font-weight-bold">
+                        {{ netMomDelta >= 0 ? '+' : '' }}{{ netMomDelta.toFixed(1) }}% MoM
+                      </v-chip>
+                    </div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -154,7 +188,12 @@
                     <div class="kpi-value font-weight-black text-info mb-1">
                       {{ formatCurrencyShort(employeeType === 'combined' ? combinedTotal.tpp : stats?.total_tunj_tpp) }}
                     </div>
-                    <div class="text-caption text-medium-emphasis">Tunjangan Profesi / Kinerja</div>
+                    <div class="d-flex align-center justify-space-between">
+                      <span class="text-caption text-medium-emphasis">Tunjangan Profesi / Kinerja</span>
+                      <v-chip v-if="tppMomDelta !== null" size="x-small" :color="tppMomDelta >= 0 ? 'info' : 'error'" variant="tonal" class="font-weight-bold">
+                        {{ tppMomDelta >= 0 ? '+' : '' }}{{ tppMomDelta.toFixed(1) }}% MoM
+                      </v-chip>
+                    </div>
                   </v-card-text>
                 </v-card>
               </v-col>
@@ -370,6 +409,17 @@
                   <h2 class="text-h5 font-weight-black text-high-emphasis">Histori Transaksi {{ selectedYear }}</h2>
                   <v-spacer></v-spacer>
                   <v-btn
+                    v-if="!showAnnualHistory"
+                    variant="flat"
+                    color="teal-darken-1"
+                    prepend-icon="mdi-table-eye"
+                    @click="openAnnualHistory"
+                    class="text-none font-weight-bold rounded-lg"
+                  >
+                    Tampilkan Tabel
+                  </v-btn>
+                  <v-btn
+                    v-else
                     variant="tonal"
                     color="success"
                     prepend-icon="mdi-file-excel"
@@ -381,13 +431,13 @@
                   </v-btn>
                   <v-select
                     v-model="selectedYear"
-                    :items="[2024, 2025, 2026]"
+                    :items="years"
                     label="TAHUN"
                     variant="solo"
                     density="compact"
                     hide-details
                     style="max-width: 120px;"
-                    @update:model-value="fetchAnnualReport"
+                    @update:model-value="showAnnualHistory && fetchAnnualReport()"
                   ></v-select>
                   <v-select
                     v-model="selectedJenisGajiFilter"
@@ -397,7 +447,7 @@
                     density="compact"
                     hide-details
                     style="max-width: 200px;"
-                    @update:model-value="fetchAnnualReport"
+                    @update:model-value="showAnnualHistory && fetchAnnualReport()"
                   ></v-select>
                   <v-switch
                     v-model="showAnnualTable"
@@ -410,7 +460,7 @@
                 </div>
 
                 <v-expand-transition>
-                  <div v-if="showAnnualTable">
+                  <div v-if="showAnnualHistory && showAnnualTable">
                     <v-card class="glass-panel overflow-hidden" elevation="0">
                       <div class="table-responsive">
                         <v-table density="comfortable" class="premium-table">
@@ -775,12 +825,22 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { Chart, registerables } from 'chart.js'
+import {
+  Chart,
+  LineController,
+  LineElement,
+  PointElement,
+  LinearScale,
+  CategoryScale,
+  Tooltip,
+  Legend,
+  Filler
+} from 'chart.js'
 import api from '../api'
 import Sidebar from '../components/Sidebar.vue'
 import Navbar from '../components/Navbar.vue'
 
-Chart.register(...registerables)
+Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler)
 
 // ═════════ CORE STATE ═════════
 const currentUser = JSON.parse(localStorage.getItem('user') || '{}')
@@ -802,7 +862,7 @@ const pppkTrend = ref([])
 const trendChart = ref(null)
 let chartInstance = null
 
-const employeeType = ref('pns')
+const employeeType = ref('combined')
 const menu = ref(false)
 const showAnnualTable = ref(false)
 const selectedMonth = ref(new Date().getMonth() + 1)
@@ -1259,19 +1319,68 @@ const formatCurrencyCompact = (v) => {
   return formatCurrencyShort(val)
 }
 
-onMounted(async () => { 
+const calcMomDelta = (field) => {
+  const cur = yearlyTrend.value.find(t => t.bulan === selectedMonth.value)
+  const prev = yearlyTrend.value.find(t => t.bulan === selectedMonth.value - 1)
+  if (!cur || !prev || !Number(prev[field])) return null
+  return ((Number(cur[field]) - Number(prev[field])) / Number(prev[field])) * 100
+}
+const netMomDelta = computed(() => calcMomDelta('total_net'))
+const tppMomDelta = computed(() => calcMomDelta('total_tpp'))
+
+const showAnnualHistory = ref(false)
+const openAnnualHistory = () => {
+  showAnnualHistory.value = true
+  showAnnualTable.value = true
+  fetchAnnualReport()
+}
+
+const postingsYear = ref([])
+const totalBudgetYear = ref(0)
+
+const isCurrentMonthPosted = computed(() => {
+  const types = employeeType.value === 'combined' ? ['PNS', 'PPPK'] : [employeeType.value.toUpperCase()]
+  return types.every(t => postingsYear.value.some(p => Number(p.month) === Number(selectedMonth.value) && p.type === t && p.is_posted))
+})
+
+const fetchMeta = async () => {
+  try {
+    const [postRes, budRes] = await Promise.all([
+      api.get('/payroll-postings', { params: { year: selectedYear.value } }),
+      api.get('/budgets', { params: { tahun: selectedYear.value } }),
+    ])
+    postingsYear.value = postRes.data?.data || []
+    const rows = budRes.data?.data || []
+    totalBudgetYear.value = rows
+      .filter(r => ['GAJI', 'TPP'].includes(r.jenis_anggaran))
+      .reduce((sum, r) => sum + (Number(r.nominal) || 0), 0)
+  } catch (err) {
+    postingsYear.value = []
+    totalBudgetYear.value = 0
+  }
+}
+
+const resetFilters = () => {
+  selectedJenisGajiFilter.value = 'Semua'
+  selectedMonth.value = new Date().getMonth() + 1
+  selectedYear.value = new Date().getFullYear()
+  fetchData()
+}
+
+onMounted(async () => {
   loading.value = true
   await Promise.all([
-    fetchData(true), 
-    fetchYearlyTrend(), 
-    fetchAnnualReport()
+    fetchData(true),
+    fetchYearlyTrend(),
+    fetchMeta(),
   ])
   loading.value = false
 })
-watch([selectedYear, employeeType, selectedJenisGajiFilter], () => { 
+watch([selectedYear, employeeType, selectedJenisGajiFilter], () => {
   fetchYearlyTrend()
-  fetchAnnualReport()
+  if (showAnnualHistory.value) fetchAnnualReport()
 })
+watch(selectedYear, () => fetchMeta())
 </script>
 
 <style scoped>

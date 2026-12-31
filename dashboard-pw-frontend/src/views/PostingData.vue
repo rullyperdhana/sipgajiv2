@@ -62,10 +62,6 @@
                   <PostingButton :status="item.PPPK" type="PPPK" :month="item.month" :year="selectedYear" @toggle="handleToggle" />
                 </template>
 
-                <template v-slot:item.PPPK_PW="{ item }">
-                  <PostingButton :status="item.PPPK_PW" type="PPPK_PW" :month="item.month" :year="selectedYear" @toggle="handleToggle" />
-                </template>
-
                 <template v-slot:item.TPG="{ item }">
                   <PostingButton :status="item.TPG" type="TPG" :month="item.month" :year="selectedYear" @toggle="handleToggle" />
                 </template>
@@ -126,7 +122,6 @@ const headers = [
   { title: 'Bulan', key: 'month_name', width: '150px' },
   { title: 'Gaji PNS', key: 'PNS', align: 'center' },
   { title: 'Gaji PPPK', key: 'PPPK', align: 'center' },
-  { title: 'PPPK Paruh Waktu', key: 'PPPK_PW', align: 'center' },
   { title: 'TPG', key: 'TPG', align: 'center' },
   { title: 'TPP', key: 'TPP', align: 'center' },
 ]
@@ -134,7 +129,7 @@ const headers = [
 const tableData = computed(() => {
   return months.map(m => {
     const row = { month: m.value, month_name: m.name }
-    const paymentTypes = ['PNS', 'PPPK', 'PPPK_PW', 'TPG', 'TPP']
+    const paymentTypes = ['PNS', 'PPPK', 'TPG', 'TPP']
     
     paymentTypes.forEach(type => {
       row[type] = postings.value.find(p => p.month === m.value && p.type === type) || {

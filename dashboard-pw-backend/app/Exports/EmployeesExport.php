@@ -92,7 +92,7 @@ class EmployeesExport implements FromCollection, WithHeadings, WithStyles, Shoul
 
     public function map($row): array
     {
-        $tipePeg = $row->kd_jns_peg == 4 ? 'PPPK' : 'PNS';
+        $tipePeg = \App\Models\MasterPegawai::jenisLabel($row->kd_jns_peg);
         $jk = $row->kdjenkel == 1 ? 'Laki-laki' : 'Perempuan';
 
         return [

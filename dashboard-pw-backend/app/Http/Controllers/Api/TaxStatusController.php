@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\TaxStatus;
 use App\Models\MasterPegawai;
-use App\Models\PegawaiPw;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -28,10 +27,8 @@ class TaxStatusController extends Controller
         $query = TaxStatus::query()
             ->leftJoin('master_pegawai', 'tax_statuses.nip', '=', 'master_pegawai.nip')
             ->leftJoin('skpd as skpd_pns', 'master_pegawai.kdskpd', '=', DB::raw('skpd_pns.kode_skpd COLLATE utf8mb4_unicode_ci'))
-            ->leftJoin('pegawai_pw', 'tax_statuses.nip', '=', 'pegawai_pw.nip')
-            ->leftJoin('skpd as skpd_pppk', 'pegawai_pw.idskpd', '=', 'skpd_pppk.id_skpd')
             ->select('tax_statuses.*')
-            ->addSelect(DB::raw('COALESCE(skpd_pns.nama_skpd, skpd_pppk.nama_skpd) as skpd_name'))
+            ->addSelect('skpd_pns.nama_skpd as skpd_name')
             ->where('tax_statuses.year', $request->year);
 
         if ($request->type) {
@@ -43,13 +40,8 @@ class TaxStatusController extends Controller
             $skpdIds = $user->getAccessibleSkpds();
             $skpdCodes = $user->getAccessibleSkpdCodes();
             
-            $query->where(function($q) use ($skpdIds, $skpdCodes) {
-                $q->whereIn('tax_statuses.nip', function($sq) use ($skpdCodes) {
-                    $sq->select('nip')->from('master_pegawai')->whereIn('kdskpd', $skpdCodes);
-                })
-                ->orWhereIn('tax_statuses.nip', function($sq) use ($skpdIds) {
-                    $sq->select('nip')->from('pegawai_pw')->whereIn('idskpd', $skpdIds);
-                });
+            $query->whereIn('tax_statuses.nip', function($sq) use ($skpdCodes) {
+                $sq->select('nip')->from('master_pegawai')->whereIn('kdskpd', $skpdCodes);
             });
         }
 
@@ -108,68 +100,61 @@ class TaxStatusController extends Controller
         $sourceYear = $request->source_year;
         $count = 0;
 
-        // 1. If source_year exists, copy from previous year (only if not exists in target)
+        $existingNips = TaxStatus::where('year', $targetYear)->pluck('nip')->flip();
+        $now = now();
+        $toInsert = [];
+
+        // 1. Copy from previous year (only if not exists in target)
         if ($sourceYear) {
             $prevData = TaxStatus::where('year', $sourceYear)->get();
             foreach ($prevData as $prev) {
-                $exists = TaxStatus::where('nip', $prev->nip)->where('year', $targetYear)->exists();
-                if (!$exists) {
-                    TaxStatus::create([
+                if (!$existingNips->has($prev->nip)) {
+                    $toInsert[] = [
                         'nip' => $prev->nip,
                         'nama' => $prev->nama,
                         'employee_type' => $prev->employee_type,
                         'tax_status' => $prev->tax_status,
                         'year' => $targetYear,
-                        'is_manual' => false
-                    ]);
-                    $count++;
+                        'is_manual' => false,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                    $existingNips[$prev->nip] = true;
                 }
             }
         }
 
-        // 2. Also check MasterPegawai (PNS) and PegawaiPw (PPPK) for any missing employees
+        // 2. Add any missing employees from master_pegawai
         $pns = DB::table('master_pegawai')->select('nip', 'nama', 'kdstawin', 'janak', 'kdjenkel')->get();
         foreach ($pns as $p) {
-            if (!TaxStatus::where('nip', $p->nip)->where('year', $targetYear)->exists()) {
+            if (!$existingNips->has($p->nip)) {
                 $isFemale = ($p->kdjenkel == 2 || (strlen($p->nip) >= 15 && substr($p->nip, 14, 1) == '2'));
-
                 if ($isFemale) {
                     $taxStatusValue = 'TK/0';
                 } else {
                     $statusLetter = ($p->kdstawin == 2) ? 'K' : 'TK';
-                    $childCount = $p->janak ?: 0;
-                    if ($childCount > 3)
-                        $childCount = 3; // PTKP Max 3
+                    $childCount = min((int) ($p->janak ?: 0), 3);
                     $taxStatusValue = "$statusLetter/$childCount";
                 }
 
-                TaxStatus::create([
+                $toInsert[] = [
                     'nip' => $p->nip,
                     'nama' => $p->nama,
                     'employee_type' => 'pns',
                     'tax_status' => $taxStatusValue,
                     'year' => $targetYear,
-                    'is_manual' => false
-                ]);
-                $count++;
+                    'is_manual' => false,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+                $existingNips[$p->nip] = true;
             }
         }
 
-        $pppk = DB::table('pegawai_pw')->select('nip', 'nama')->get();
-        foreach ($pppk as $p) {
-            if (!TaxStatus::where('nip', $p->nip)->where('year', $targetYear)->exists()) {
-                // For PPPK, if we don't have family fields yet, we'll keep as TK/0 or -
-                TaxStatus::create([
-                    'nip' => $p->nip,
-                    'nama' => $p->nama,
-                    'employee_type' => 'pppk',
-                    'tax_status' => 'TK/0',
-                    'year' => $targetYear,
-                    'is_manual' => false
-                ]);
-                $count++;
-            }
+        foreach (array_chunk($toInsert, 500) as $chunk) {
+            DB::table('tax_statuses')->insert($chunk);
         }
+        $count = count($toInsert);
 
         return response()->json([
             'status' => 'success',

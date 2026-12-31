@@ -350,10 +350,7 @@
                   :items-per-page="10"
                 >
                   <template v-slot:item.nama_skpd="{ item }">
-                    <router-link :to="`/employees?skpd_id=${item.id_skpd}`" class="text-decoration-none">
-                      <span class="font-weight-bold text-success text-decoration-underline-hover">{{ item.nama_skpd }}</span>
-                      <v-icon size="x-small" color="success" class="ml-1">mdi-open-in-new</v-icon>
-                    </router-link>
+                    <span class="font-weight-bold text-success">{{ item.nama_skpd }}</span>
                   </template>
                   <template v-slot:item.employee_count="{ item }">
                     <v-chip size="x-small" color="success" variant="tonal" class="rounded-lg">{{ item.employee_count }}</v-chip>
@@ -362,10 +359,7 @@
                     <span class="font-weight-medium">{{ formatCurrency(item.total_gaji_pokok) }}</span>
                   </template>
                   <template v-slot:item.total_bersih="{ item }">
-                    <router-link :to="`/payments?month=${paidMonth}&year=${paidYear}&skpd_id=${item.id_skpd}`" class="text-decoration-none">
-                      <span class="font-weight-black text-success">{{ formatCurrency(item.total_bersih) }}</span>
-                      <v-icon size="x-small" color="success" class="ml-1">mdi-receipt-text-outline</v-icon>
-                    </router-link>
+                    <span class="font-weight-black text-success">{{ formatCurrency(item.total_bersih) }}</span>
                   </template>
                 </v-data-table>
 
@@ -379,10 +373,8 @@
                   :items-per-page="15"
                 >
                   <template v-slot:item.nama="{ item }">
-                    <router-link :to="`/employees?skpd_id=${item.id_skpd}`" class="text-decoration-none">
-                      <div class="font-weight-bold text-primary">{{ item.nama }}</div>
-                      <div class="text-caption text-grey">{{ item.nip }}</div>
-                    </router-link>
+                    <div class="font-weight-bold text-primary">{{ item.nama }}</div>
+                    <div class="text-caption text-grey">{{ item.nip }}</div>
                   </template>
                   <template v-slot:item.jabatan="{ item }">
                     <div class="text-body-2">{{ item.jabatan }}</div>
@@ -392,10 +384,7 @@
                     <span class="font-weight-medium">{{ formatCurrency(item.gaji_pokok) }}</span>
                   </template>
                   <template v-slot:item.total_bersih="{ item }">
-                    <router-link :to="`/payments?month=${paidMonth}&year=${paidYear}&skpd_id=${item.id_skpd}`" class="text-decoration-none">
-                      <span class="font-weight-black text-success">{{ formatCurrency(item.total_bersih) }}</span>
-                      <v-icon size="x-small" color="success" class="ml-1">mdi-receipt-text-outline</v-icon>
-                    </router-link>
+                    <span class="font-weight-black text-success">{{ formatCurrency(item.total_bersih) }}</span>
                   </template>
                 </v-data-table>
 
@@ -533,6 +522,7 @@
 </template>
 
 <script setup>
+import apexchart from 'vue3-apexcharts'
 import { ref, onMounted, computed } from 'vue'
 import { useTheme } from 'vuetify'
 import api from '../api'

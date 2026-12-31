@@ -13,7 +13,6 @@
           </div>
           <v-spacer></v-spacer>
           <v-btn-toggle v-model="category" mandatory color="primary" variant="outlined" rounded="pill" density="compact">
-            <v-btn v-if="user?.role === 'superadmin'" value="pw">PPPK-PW</v-btn>
             <v-btn value="pns">PNS</v-btn>
             <v-btn value="pppk">PPPK-FULL</v-btn>
           </v-btn-toggle>
@@ -235,11 +234,11 @@ provide(THEME_KEY, computed(() => theme.global.name.value === 'dark' ? 'dark' : 
 const user = JSON.parse(localStorage.getItem('user') || '{}')
 const loading = ref(false)
 const error = ref('')
-const category = ref(user.role === 'superadmin' ? 'pw' : 'pns')
+const category = ref('pns')
 const growthFactor = ref(5)
 const salaryIncreasePct = ref(0)
 const newHireCount = ref(0)
-const newHireAvgSalary = ref(category.value === 'pw' ? 3000000 : 4500000)
+const newHireAvgSalary = ref(4500000)
 const prediction = ref(null)
 const healthData = ref(null)
 const clearingCache = ref(false)
@@ -286,7 +285,7 @@ const fetchPrediction = async () => {
 const fetchHealthData = async () => {
   try {
     const response = await api.get('/analytics/health', {
-      params: { category: category.value === 'pw' ? 'pw' : 'pns_pppk' }
+      params: { category: 'pns_pppk' }
     })
     healthData.value = response.data.data
   } catch (error) {
@@ -329,7 +328,7 @@ const formatDate = (dateString) => {
 
 const ageChartOption = computed(() => {
   if (!healthData.value) return {}
-  const data = healthData.value.age_distribution[category.value === 'pw' ? 'pw' : 'pns_pppk'] || []
+  const data = healthData.value.age_distribution['pns_pppk'] || []
   return {
     tooltip: { trigger: 'item' },
     legend: { bottom: '0' },

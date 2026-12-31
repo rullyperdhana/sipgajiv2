@@ -87,28 +87,6 @@
                   </div>
                   
                   <v-row>
-                    <!-- Dashboard PPPK-PW -->
-                    <v-col cols="12">
-                      <v-hover v-slot="{ isHovering, props }">
-                        <v-card
-                          v-bind="props"
-                          class="nav-card glass-item pa-5 d-flex align-center clickable"
-                          :class="{ 'on-hover': isHovering }"
-                          @click="goTo('/dashboard-pppk-pw')"
-                        >
-                          <v-avatar color="blue-lighten-4" class="mr-4" rounded="lg">
-                            <v-icon color="blue-darken-2">mdi-view-dashboard</v-icon>
-                          </v-avatar>
-                          <div class="text-left">
-                            <h3 class="text-subtitle-1 font-weight-bold">Dashboard PPPK-PW</h3>
-                            <div class="text-caption text-medium-emphasis">Monitoring Gaji & Estimasi</div>
-                          </div>
-                          <v-spacer></v-spacer>
-                          <v-icon color="grey">mdi-chevron-right</v-icon>
-                        </v-card>
-                      </v-hover>
-                    </v-col>
-
                     <!-- Dashboard PNS -->
                     <v-col cols="12">
                       <v-hover v-slot="{ isHovering, props }">

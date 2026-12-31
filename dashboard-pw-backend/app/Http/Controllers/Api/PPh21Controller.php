@@ -127,13 +127,6 @@ class PPh21Controller extends Controller
             }
 
             $extraPayroll = collect();
-            if ($type === 'pppk') {
-                $extraPayroll = DB::table('tb_extra_payroll_pppk_pw')
-                    ->where('year', $year)
-                    ->where('month', $month)
-                    ->get()
-                    ->groupBy('nip');
-            }
 
             // Optimasi Desember
             $prevCalculationsGrouped = [];

@@ -197,9 +197,6 @@ const rincianHeaders = [
   { title: 'PPPK Umum', key: 'pppk_umum', align: 'center' },
   { title: 'PPPK Guru', key: 'pppk_guru', align: 'center' },
   { title: 'PPPK Nakes', key: 'pppk_nakes', align: 'center' },
-  { title: 'PPPK PW Umum', key: 'pppk_pw_umum', align: 'center' },
-  { title: 'PPPK PW Guru', key: 'pppk_pw_guru', align: 'center' },
-  { title: 'PPPK PW Nakes', key: 'pppk_pw_nakes', align: 'center' },
   { title: 'Total Pegawai', key: 'total_pegawai', align: 'center' },
   { title: 'Rp PNS Umum', key: 'rp_pns_umum', align: 'end' },
   { title: 'Rp PNS Guru', key: 'rp_pns_guru', align: 'end' },
@@ -207,9 +204,6 @@ const rincianHeaders = [
   { title: 'Rp PPPK Umum', key: 'rp_pppk_umum', align: 'end' },
   { title: 'Rp PPPK Guru', key: 'rp_pppk_guru', align: 'end' },
   { title: 'Rp PPPK Nakes', key: 'rp_pppk_nakes', align: 'end' },
-  { title: 'Rp PPPK PW Umum', key: 'rp_pppk_pw_umum', align: 'end' },
-  { title: 'Rp PPPK PW Guru', key: 'rp_pppk_pw_guru', align: 'end' },
-  { title: 'Rp PPPK PW Nakes', key: 'rp_pppk_pw_nakes', align: 'end' },
   { title: 'Total Realisasi', key: 'rp_total', align: 'end' },
 ]
 
@@ -218,8 +212,7 @@ const currentHeaders = computed(() => activeTab.value === 'rincian' ? rincianHea
 // columns that need currency formatting
 const currencyCols = computed(() => activeTab.value === 'rincian' ? [
   'rp_pns_umum', 'rp_pns_guru', 'rp_pns_nakes',
-  'rp_pppk_umum', 'rp_pppk_guru', 'rp_pppk_nakes', 
-  'rp_pppk_pw_umum', 'rp_pppk_pw_guru', 'rp_pppk_pw_nakes', 'rp_total'
+  'rp_pppk_umum', 'rp_pppk_guru', 'rp_pppk_nakes', 'rp_total'
 ] : [
   'tpp_bruto','bruto_plus','dpp_pajak','pph_21','iuran_iwp',
   'potongan_tpp_lainnya','total_potongan','tpp_netto','yang_dibayarkan_transfer'

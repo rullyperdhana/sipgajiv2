@@ -133,26 +133,16 @@ import api from '../api'
 import AccountSettingsDialog from './AccountSettingsDialog.vue'
 import ThemeToggle from './ThemeToggle.vue'
 import { isSidebarOpen } from '../utils/sidebarState'
+import { useAuthStore } from '../stores/auth'
 
 const appVersion = APP_VERSION
 
 const router = useRouter()
 const route = useRoute()
-const getUserFromStorage = () => {
-  try {
-    const stored = localStorage.getItem('user')
-    return (stored && stored !== 'null') ? JSON.parse(stored) : {}
-  } catch (e) {
-    return {}
-  }
-}
+const authStore = useAuthStore()
+const user = computed(() => authStore.user)
 
-const user = ref(getUserFromStorage())
-
-// Re-sync user data whenever route changes (to catch login updates)
-watch(() => route.path, () => {
-  user.value = getUserFromStorage()
-})
+watch(() => route.path, () => authStore.sync())
 
 const userInitials = computed(() => {
   const nameToUse = user.value?.name || user.value?.username || ''
@@ -167,8 +157,7 @@ const userInitials = computed(() => {
 const settingsDialog = ref(false)
 
 const handleUserUpdated = (updatedUser) => {
-  localStorage.setItem('user', JSON.stringify(updatedUser))
-  user.value = updatedUser
+  authStore.setUser(updatedUser)
 }
 
 const openSettings = () => {
@@ -181,8 +170,7 @@ const handleLogout = async () => {
   } catch (error) {
     console.error('Logout error:', error)
   } finally {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
+    authStore.clear()
     router.push('/login')
   }
 }
@@ -195,27 +183,13 @@ const menuItems = ref([
     to: '/welcome'
   },
   {
-    title: 'PPPK-PW',
-    icon: 'mdi-account-clock-outline',
-    children: [
-      { title: 'Dashboard PW', icon: 'mdi-view-dashboard-outline', value: 'pw-dashboard', to: '/dashboard-pppk-pw' },
-      { title: 'Laporan Bulanan PW', icon: 'mdi-file-table-outline', value: 'pw-report-monthly', to: '/reports/pppk-pw-monthly' },
-      { title: 'Laporan Periodik PW', icon: 'mdi-calendar-range', value: 'pw-report-periodic', to: '/reports/pppk-pw-periodic' },
-      { title: 'Pegawai PW', icon: 'mdi-account-group-outline', value: 'pw-employees', to: '/employees' },
-      { title: 'Payroll PW', icon: 'mdi-wallet-outline', value: 'pw-payments', to: '/payments' },
-      { title: 'Trace Gaji', icon: 'mdi-account-search-outline', value: 'pw-trace', to: '/employee-trace' },
-      { title: 'THR PPPK-PW', icon: 'mdi-cash-fast', value: 'pw-thr', to: '/reports/thr-pppk-pw' },
-      { title: 'Gaji 13 PPPK-PW', icon: 'mdi-cash-check', value: 'pw-g13', to: '/reports/gaji-13-pppk-pw' },
-      { title: 'Mapping Jabatan PW', icon: 'mdi-briefcase-account-outline', value: 'pw-mapping-jabatan', to: '/settings/pppk-pw-mapping' },
-    ]
-  },
-  {
     title: 'PNS & PPPK',
     icon: 'mdi-account-tie-outline',
     children: [
       { title: 'Dashboard PNS', icon: 'mdi-view-quilt-outline', value: 'pns-dashboard', to: '/pns' },
       { title: 'Update NIK Massal', icon: 'mdi-account-plus-outline', value: 'pns-import-nik', to: '/employees/import-nik' },
       { title: 'Ubah NIP Pegawai', icon: 'mdi-card-account-details-outline', value: 'change-nip', to: '/change-nip' },
+      { title: 'Trace Gaji', icon: 'mdi-account-search-outline', value: 'employee-trace', to: '/employee-trace' },
       { title: 'Data Gaji PNS', icon: 'mdi-badge-account-horizontal-outline', value: 'gaji-pns', to: '/gaji-pns' },
       { title: 'Data Gaji PPPK', icon: 'mdi-account-check-outline', value: 'gaji-pppk', to: '/gaji-pppk' },
       { title: 'Master Pegawai (DBF)', icon: 'mdi-master-pegawai', to: '/master-pegawai' },
@@ -234,7 +208,6 @@ const menuItems = ref([
       { title: 'Analitik TAPD', icon: 'mdi-chart-scatter-plot', value: 'tapd-dashboard', to: '/analytics/tapd' },
       { title: 'Mobile Eksekutif', icon: 'mdi-cellphone-text', value: 'executive-mobile', to: '/executive/mobile' },
       { title: 'Estimasi JKK/JKM', icon: 'mdi-shield-check-outline', value: 'jkk-jkm-settings', to: '/settings/pppk' },
-      { title: 'Rekon BPJS 4%', icon: 'mdi-hospital-box-outline', value: 'bpjs-rekon', to: '/bpjs-rekon' },
       { title: 'Dashboard TPG', icon: 'mdi-school-outline', value: 'tpg-dashboard', to: '/tpg-dashboard' },
       { title: 'Upload TPG', icon: 'mdi-file-upload-outline', value: 'tpg-upload', to: '/tpg-upload' },
       { title: 'Riwayat Selisih TPP', icon: 'mdi-history', value: 'tpp-discrepancy', to: '/tpp/discrepancy-history' },
@@ -254,11 +227,9 @@ const menuItems = ref([
     title: 'Data Referensi',
     icon: 'mdi-database-outline',
     children: [
-      { title: 'SKPD PW', icon: 'mdi-office-building-outline', value: 'skpd-pw', to: '/skpd' },
       { title: 'SKPD Mapping', icon: 'mdi-skpd-mapping', to: '/settings/skpd-mapping' },
       { title: 'Ref Satker PNS', icon: 'mdi-office-building-cog', value: 'satker-setting', to: '/settings/satker' },
       { title: 'PTKP PNS', icon: 'mdi-account-cash-outline', value: 'tax-status', to: '/settings/tax-status' },
-      { title: 'Sumber Dana PW', icon: 'mdi-cash-multiple', value: 'sumber-dana', to: '/settings/sumber-dana' },
     ]
   },
   {
@@ -297,7 +268,7 @@ const filteredMenuItems = computed(() => {
       }
       
       // Fallback: Show basic items by default
-      const basicItems = ['dashboard', 'pns', 'employees', 'payments', 'sp2d-verification', 'tax-status', 'master-pegawai-export', 'tapd-dashboard', 'pph21-report', 'budgets']
+      const basicItems = ['pns', 'sp2d-verification', 'tax-status', 'master-pegawai-export', 'tapd-dashboard', 'pph21-report', 'budgets']
       return basicItems.includes(item.value)
     }
     

@@ -364,7 +364,6 @@ const getCategoryColor = (cat) => {
   const map = {
     'GAJI': 'indigo-darken-1',
     'TPP': 'deep-purple-darken-1',
-    'PPPK_PW': 'orange-darken-2',
     'LAINNYA': 'grey-darken-1'
   }
   return map[cat] || 'grey'

@@ -151,9 +151,7 @@ class BkdReconController extends Controller
         if (!$isSuperAdmin) $simgajiActiveQuery->whereIn('kdskpd', $skpdCodes);
         $simgajiActiveCount = $simgajiActiveQuery->count();
 
-        $pwActiveQuery = DB::table('pegawai_pw');
-        if (!$isSuperAdmin) $pwActiveQuery->whereIn('idskpd', $skpdCodes);
-        $pwActiveCount = $pwActiveQuery->count();
+        $pwActiveCount = 0;
 
         $subRef = DB::table('ref_jabatan_fungsional')
             ->select('kdfungsi', 'nama_jabatan')
@@ -164,25 +162,15 @@ class BkdReconController extends Controller
             });
 
         $matchedCount = DB::table('bkd_pegawai as b')
-            ->leftJoin('master_pegawai as m', 'b.nip', '=', 'm.nip')
-            ->leftJoin('pegawai_pw as pw', 'b.nip', '=', 'pw.nip')
-            ->where(function($q) use ($skpdCodes, $isSuperAdmin) {
-                $q->where(function($sq) use ($skpdCodes, $isSuperAdmin) {
-                    $sq->whereNotNull('m.nip');
-                    if (!$isSuperAdmin) $sq->whereIn('m.kdskpd', $skpdCodes);
-                });
-                $q->orWhere(function($sq) use ($skpdCodes, $isSuperAdmin) {
-                    $sq->whereNotNull('pw.nip');
-                    if (!$isSuperAdmin) $sq->whereIn('pw.idskpd', $skpdCodes);
-                });
+            ->join('master_pegawai as m', 'b.nip', '=', 'm.nip')
+            ->when(!$isSuperAdmin, function($q) use ($skpdCodes) {
+                $q->whereIn('m.kdskpd', $skpdCodes);
             })
             ->count();
 
         $bkdOnlyCount = $isSuperAdmin ? DB::table('bkd_pegawai as b')
             ->leftJoin('master_pegawai as m', 'b.nip', '=', 'm.nip')
-            ->leftJoin('pegawai_pw as pw', 'b.nip', '=', 'pw.nip')
             ->whereNull('m.nip')
-            ->whereNull('pw.nip')
             ->count() : 0;
 
         $simgajiOnlyPnsQuery = DB::table('master_pegawai as m')
@@ -193,14 +181,9 @@ class BkdReconController extends Controller
         if (!$isSuperAdmin) $simgajiOnlyPnsQuery->whereIn('m.kdskpd', $skpdCodes);
         $simgajiOnlyPnsCount = $simgajiOnlyPnsQuery->count();
 
-        $simgajiOnlyPwQuery = DB::table('pegawai_pw as pw')
-            ->leftJoin('bkd_pegawai as b', 'pw.nip', '=', 'b.nip')
-            ->whereNull('b.nip');
-            
-        if (!$isSuperAdmin) $simgajiOnlyPwQuery->whereIn('pw.idskpd', $skpdCodes);
-        $simgajiOnlyPwCount = $simgajiOnlyPwQuery->count();
+        $simgajiOnlyPwCount = 0;
 
-        $simgajiOnlyCount = $simgajiOnlyPnsCount + $simgajiOnlyPwCount;
+        $simgajiOnlyCount = $simgajiOnlyPnsCount;
 
         // Count differences by type
         $matchedRows = DB::table('bkd_pegawai as b')

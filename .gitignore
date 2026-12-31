@@ -24,3 +24,7 @@ test_connection.php
 ._*
 .Spotlight-V100
 .Trashes
+
+# ── Local dev runtime & backup dumps ───────────────────────────────────────
+.run/
+dbku/

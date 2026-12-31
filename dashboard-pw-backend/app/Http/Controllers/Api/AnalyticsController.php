@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -48,20 +47,6 @@ class AnalyticsController extends Controller
 
         $results = [];
 
-        if ($category === 'all' || $category === 'pw') {
-            $pwQuery = DB::table('pegawai_pw');
-            if ($skpdIds !== null) {
-                $pwQuery->whereIn('idskpd', $skpdIds);
-            }
-            $pwAges = $pwQuery->select(DB::raw('TIMESTAMPDIFF(YEAR, tgl_lahir, CURDATE()) AS age'))
-                ->get();
-            
-            foreach ($ranges as $range) {
-                $count = $pwAges->whereBetween('age', [$range['min'], $range['max']])->count();
-                $results['pw'][] = ['label' => $range['label'], 'value' => $count];
-            }
-        }
-
         if ($category === 'all' || $category === 'pns_pppk') {
             $pnsQuery = DB::table('master_pegawai');
             if ($skpdCodes !== null) {
@@ -81,59 +66,43 @@ class AnalyticsController extends Controller
 
     private function getRetirementSchedule($category, $skpdIds = null, $skpdCodes = null)
     {
-        $schedule = [];
         $currentYear = Carbon::now()->year;
+        $years = range($currentYear, $currentYear + 4);
+        $countsByYear = collect();
 
-        for ($i = 0; $i < 5; $i++) {
-            $year = $currentYear + $i;
-            $count = 0;
+        if ($category === 'all' || $category === 'pns_pppk') {
+            $pnsQuery = DB::table('master_pegawai')
+                ->whereNotNull('tgllhr')
+                ->select(
+                    DB::raw('YEAR(DATE_ADD(tgllhr, INTERVAL COALESCE(bup, 58) YEAR)) as ret_year'),
+                    DB::raw('COUNT(*) as total')
+                )
+                ->groupBy('ret_year')
+                ->havingBetween('ret_year', [$currentYear, $currentYear + 4]);
 
-            if ($category === 'all' || $category === 'pw') {
-                $pwQuery = DB::table('pegawai_pw');
-                if ($skpdIds !== null) {
-                    $pwQuery->whereIn('idskpd', $skpdIds);
-                }
-                $count += $pwQuery->whereRaw("YEAR(DATE_ADD(tgl_lahir, INTERVAL 58 YEAR)) = ?", [$year])
-                    ->count();
+            if ($skpdCodes !== null) {
+                $pnsQuery->whereIn('kdskpd', $skpdCodes);
             }
-
-            if ($category === 'all' || $category === 'pns_pppk') {
-                $pnsQuery = DB::table('master_pegawai');
-                if ($skpdCodes !== null) {
-                    $pnsQuery->whereIn('kdskpd', $skpdCodes);
-                }
-                $count += $pnsQuery->whereRaw("YEAR(DATE_ADD(tgllhr, INTERVAL COALESCE(bup, 58) YEAR)) = ?", [$year])
-                    ->count();
-            }
-
-            $schedule[] = ['year' => $year, 'count' => $count];
+            $countsByYear = $pnsQuery->pluck('total', 'ret_year');
         }
 
-        return $schedule;
+        return array_map(fn ($year) => [
+            'year' => $year,
+            'count' => (int) ($countsByYear[$year] ?? 0),
+        ], $years);
     }
 
     private function getBudgetUtilization($skpdIds = null)
     {
-        // Last 6 months actual vs base avg
-        $query = DB::table('tb_payment_detail')
-            ->join('tb_payment', 'tb_payment_detail.payment_id', '=', 'tb_payment.id');
-            
-        if ($skpdIds !== null) {
-            $query->join('rka_settings', 'tb_payment.rka_id', '=', 'rka_settings.id')
-                  ->join('pptk_settings', 'rka_settings.pptk_id', '=', 'pptk_settings.id')
-                  ->whereIn('pptk_settings.skpd_id', $skpdIds);
-        }
-
-        $trends = $query->select('tb_payment.month', 'tb_payment.year', DB::raw('SUM(tb_payment_detail.total_amoun) as total'))
-            ->groupBy('tb_payment.year', 'tb_payment.month')
-            ->orderBy('tb_payment.year', 'desc')
-            ->orderBy('tb_payment.month', 'desc')
+        return DB::table('gaji_pns')
+            ->select('bulan as month', 'tahun as year', DB::raw('SUM(bersih) as total'))
+            ->groupBy('tahun', 'bulan')
+            ->orderByDesc('tahun')
+            ->orderByDesc('bulan')
             ->limit(12)
             ->get()
             ->reverse()
             ->values();
-
-        return $trends;
     }
 
     private function getGrowthTrends()

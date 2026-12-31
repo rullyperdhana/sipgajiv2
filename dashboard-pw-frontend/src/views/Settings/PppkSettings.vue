@@ -62,87 +62,6 @@
                   ></v-text-field>
                 </v-col>
               </v-row>
-              <!-- THR PPPK PW Settings (Superadmin Only) -->
-              <div v-if="user?.role === 'superadmin'">
-                <v-divider class="my-4 border-opacity-10"></v-divider>
-                <div class="text-overline font-weight-black mb-4 text-primary px-2">KONFIGURASI PERHITUNGAN THR PPPK-PW</div>
-                <v-row align="center">
-                  <v-col cols="12" md="4">
-                    <v-select
-                      v-model="settings.thr_pppk_pw_method"
-                      :items="[
-                        { title: 'Proporsional Bulan (n/12)', value: 'proporsional' },
-                        { title: 'Bernilai Tetap (Nominal Spesifik)', value: 'tetap' }
-                      ]"
-                      label="Metode Perhitungan THR"
-                      variant="filled" flat rounded="lg"
-                      :loading="loading"
-                    ></v-select>
-                  </v-col>
-                  <v-col cols="12" md="4" v-if="settings.thr_pppk_pw_method === 'proporsional'">
-                    <v-text-field
-                      v-model="settings.thr_pppk_pw_multiplier"
-                      label="Parameter Multiplier (n/12)"
-                      type="number" min="1" max="12"
-                      hint="Default: 2 (Artinya 2/12)" persistent-hint
-                      variant="filled" flat rounded="lg"
-                      :loading="loading"
-                      prefix="n ="
-                      suffix="/ 12"
-                    ></v-text-field>
-                  </v-col>
-                  <v-col cols="12" md="4" v-if="settings.thr_pppk_pw_method === 'tetap'">
-                    <v-text-field
-                      v-model="settings.thr_pppk_pw_amount"
-                      label="Nominal THR (Bernilai Tetap)"
-                      type="number" min="0"
-                      hint="Contoh: 600000" persistent-hint
-                      variant="filled" flat rounded="lg"
-                      :loading="loading"
-                    ></v-text-field>
-                  </v-col>
-                </v-row>
-
-                <!-- Gaji 13 PPPK PW Settings -->
-                <v-divider class="my-4 border-opacity-10"></v-divider>
-                <div class="text-overline font-weight-black mb-4 text-primary px-2">KONFIGURASI PERHITUNGAN GAJI 13 PPPK-PW</div>
-                <v-row align="center">
-                  <v-col cols="12" md="4">
-                    <v-select
-                      v-model="settings.gaji13_pppk_pw_method"
-                      :items="[
-                        { title: 'Proporsional Bulan (n/12)', value: 'proporsional' },
-                        { title: 'Bernilai Tetap (Nominal Spesifik)', value: 'tetap' }
-                      ]"
-                      label="Metode Perhitungan Gaji 13"
-                      variant="filled" flat rounded="lg"
-                      :loading="loading"
-                    ></v-select>
-                  </v-col>
-                  <v-col cols="12" md="4" v-if="settings.gaji13_pppk_pw_method === 'proporsional'">
-                    <v-text-field
-                      v-model="settings.gaji13_pppk_pw_multiplier"
-                      label="Parameter Multiplier (n/12)"
-                      type="number" min="1" max="12"
-                      hint="Default: 2 (Artinya 2/12)" persistent-hint
-                      variant="filled" flat rounded="lg"
-                      :loading="loading"
-                      prefix="n ="
-                      suffix="/ 12"
-                    ></v-text-field>
-                  </v-col>
-                  <v-col cols="12" md="4" v-if="settings.gaji13_pppk_pw_method === 'tetap'">
-                    <v-text-field
-                      v-model="settings.gaji13_pppk_pw_amount"
-                      label="Nominal Gaji 13 (Bernilai Tetap)"
-                      type="number" min="0"
-                      hint="Contoh: 600000" persistent-hint
-                      variant="filled" flat rounded="lg"
-                      :loading="loading"
-                    ></v-text-field>
-                  </v-col>
-                </v-row>
-              </div>
 
               <v-row align="center" class="mt-4">
                 <v-col cols="12" md="4" class="d-flex align-center pt-0">
@@ -234,10 +153,6 @@
               <v-tab value="full_time" class="text-subtitle-2 font-weight-black py-4 border-s">
                 <v-icon start icon="mdi-account-clock" class="mr-2"></v-icon>
                 PPPK Penuh Waktu
-              </v-tab>
-              <v-tab value="part_time" class="text-subtitle-2 font-weight-black py-4 border-s">
-                <v-icon start icon="mdi-account-group" class="mr-2"></v-icon>
-                PPPK Paruh Waktu
               </v-tab>
           </v-tabs>
     
@@ -980,12 +895,6 @@ const fetchSettings = async () => {
             const data = response.data.data
             if (data.pppk_jkk_percentage) settings.value.pppk_jkk_percentage = parseFloat(data.pppk_jkk_percentage.value)
             if (data.pppk_jkm_percentage) settings.value.pppk_jkm_percentage = parseFloat(data.pppk_jkm_percentage.value)
-            if (data.thr_pppk_pw_method) settings.value.thr_pppk_pw_method = data.thr_pppk_pw_method.value
-            if (data.thr_pppk_pw_amount) settings.value.thr_pppk_pw_amount = parseFloat(data.thr_pppk_pw_amount.value)
-            if (data.thr_pppk_pw_multiplier) settings.value.thr_pppk_pw_multiplier = parseInt(data.thr_pppk_pw_multiplier.value)
-            if (data.gaji13_pppk_pw_method) settings.value.gaji13_pppk_pw_method = data.gaji13_pppk_pw_method.value
-            if (data.gaji13_pppk_pw_amount) settings.value.gaji13_pppk_pw_amount = parseFloat(data.gaji13_pppk_pw_amount.value)
-            if (data.gaji13_pppk_pw_multiplier) settings.value.gaji13_pppk_pw_multiplier = parseInt(data.gaji13_pppk_pw_multiplier.value)
         }
     } catch (error) {
         console.error('Error fetching settings:', error)
@@ -1002,15 +911,6 @@ const saveSettings = async () => {
             { key: 'pppk_jkk_percentage', value: settings.value.pppk_jkk_percentage },
             { key: 'pppk_jkm_percentage', value: settings.value.pppk_jkm_percentage }
         ]
-        
-        if (user.value?.role === 'superadmin') {
-            payload.push({ key: 'thr_pppk_pw_method', value: settings.value.thr_pppk_pw_method })
-            payload.push({ key: 'thr_pppk_pw_amount', value: settings.value.thr_pppk_pw_amount })
-            payload.push({ key: 'thr_pppk_pw_multiplier', value: settings.value.thr_pppk_pw_multiplier })
-            payload.push({ key: 'gaji13_pppk_pw_method', value: settings.value.gaji13_pppk_pw_method })
-            payload.push({ key: 'gaji13_pppk_pw_amount', value: settings.value.gaji13_pppk_pw_amount })
-            payload.push({ key: 'gaji13_pppk_pw_multiplier', value: settings.value.gaji13_pppk_pw_multiplier })
-        }
 
         const response = await api.post('/settings', { settings: payload })
         if (response.data.success) {
@@ -1077,7 +977,7 @@ const fetchEstimationPns = async () => {
 
 const fetchAllEstimations = async () => {
     loadingEstimation.value = true
-    await Promise.all([fetchEstimation(), fetchEstimationPw(), fetchEstimationPns()])
+    await Promise.all([fetchEstimation(), fetchEstimationPns()])
     loadingEstimation.value = false
 }
 
@@ -1094,8 +994,7 @@ const openDetail = async (type, item) => {
 
     const endpointMap = {
         pns: '/settings/pns-estimation-detail',
-        pppk: '/settings/pppk-estimation-detail',
-        pppk_pw: '/settings/pppk-pw-estimation-detail'
+        pppk: '/settings/pppk-estimation-detail'
     }
 
     try {
@@ -1104,7 +1003,7 @@ const openDetail = async (type, item) => {
                 month: selectedMonth.value,
                 year: selectedYear.value,
                 kdskpd: item.id_skpd,
-                jenis_gaji: type !== 'pppk_pw' ? selectedJenisGaji.value : undefined
+                jenis_gaji: selectedJenisGaji.value
             }
         })
         if (response.data.success) {
@@ -1122,8 +1021,7 @@ const openDetail = async (type, item) => {
 const getExportUrl = (type, kdskpd = null, skpdName = null) => {
     const endpointMap = {
         pns: '/settings/pns-estimation-export',
-        pppk: '/settings/pppk-estimation-export',
-        pppk_pw: '/settings/pppk-pw-estimation-export'
+        pppk: '/settings/pppk-estimation-export'
     }
     const params = new URLSearchParams({
         month: selectedMonth.value,
@@ -1131,9 +1029,7 @@ const getExportUrl = (type, kdskpd = null, skpdName = null) => {
     })
     if (kdskpd) params.append('kdskpd', kdskpd)
     if (skpdName) params.append('skpd_name', skpdName)
-    if (type !== 'pppk_pw') {
-        selectedJenisGaji.value.forEach(jg => params.append('jenis_gaji[]', jg))
-    }
+    selectedJenisGaji.value.forEach(jg => params.append('jenis_gaji[]', jg))
     return `/api${endpointMap[type]}?${params.toString()}`
 }
 

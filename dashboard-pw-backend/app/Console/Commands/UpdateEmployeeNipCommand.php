@@ -49,7 +49,6 @@ class UpdateEmployeeNipCommand extends Command
 
         // Daftar tabel dan kolom yang akan dicek dan di-update
         $tables = [
-            ['table' => 'pegawai_pw', 'column' => 'nip', 'label' => 'Pegawai PW (Non-ASN)'],
             ['table' => 'master_pegawai', 'column' => 'nip', 'label' => 'Master Pegawai (PNS/PPPK)'],
             ['table' => 'master_keluarga', 'column' => 'nip', 'label' => 'Master Keluarga (NIP Pegawai)'],
             ['table' => 'master_keluarga', 'column' => 'nipsuamiis', 'label' => 'Master Keluarga (NIP Pasangan)'],
@@ -59,8 +58,6 @@ class UpdateEmployeeNipCommand extends Command
             ['table' => 'tpp_details', 'column' => 'nip', 'label' => 'Rincian TPP'],
             ['table' => 'standalone_tpp', 'column' => 'nip', 'label' => 'TPP Standalone'],
             ['table' => 'tpg_data', 'column' => 'nip', 'label' => 'Data TPG (Sertifikasi Guru)'],
-            ['table' => 'thr_pppk_pw', 'column' => 'nip', 'label' => 'THR PPPK PW'],
-            ['table' => 'extra_payroll_pppk_pw', 'column' => 'nip', 'label' => 'Gaji Tambahan PPPK PW'],
             ['table' => 'tax_statuses', 'column' => 'nip', 'label' => 'Status PTKP Pajak'],
             ['table' => 'pph21_calculations', 'column' => 'nip', 'label' => 'Kalkulasi PPh 21'],
             ['table' => 'master_pegawai_rekon', 'column' => 'nip', 'label' => 'Master Pegawai Rekon'],
@@ -103,7 +100,7 @@ class UpdateEmployeeNipCommand extends Command
 
         // 2. Cek apakah NIP baru sudah ada di tabel kunci (untuk menghindari tabrakan data)
         $conflicts = [];
-        $uniqueTables = ['pegawai_pw', 'master_pegawai'];
+        $uniqueTables = ['master_pegawai'];
         foreach ($uniqueTables as $ut) {
             if (Schema::hasTable($ut) && Schema::hasColumn($ut, 'nip')) {
                 if (DB::table($ut)->where('nip', $newNip)->exists()) {

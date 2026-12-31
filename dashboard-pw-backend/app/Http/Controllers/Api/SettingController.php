@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Exports\EstimationExport;
 use App\Models\GajiPppk;
 use App\Models\GajiPns;
-use App\Models\PegawaiPw;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

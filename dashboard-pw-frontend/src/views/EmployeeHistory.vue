@@ -25,6 +25,7 @@
                       prepend-inner-icon="mdi-account-search"
                       variant="outlined"
                       clearable
+                      no-filter
                       :loading="searching"
                       @update:search="onSearch"
                       return-object
@@ -298,20 +299,34 @@ const gpokHeaders = [
   { title: 'Batch/Periode', key: 'upload_batch', align: 'start' },
 ]
 
-const onSearch = async (val) => {
-  if (!val || val.length < 3) return
-  
-  searching.value = true
-  try {
-    const response = await api.get('/employees', {
-      params: { search: val, per_page: 10 }
-    })
-    employees.value = response.data.data.data
-  } catch (error) {
-    console.error('Error searching employees:', error)
-  } finally {
+let searchTimer = null
+let searchSeq = 0
+
+const onSearch = (val) => {
+  clearTimeout(searchTimer)
+  const q = (val || '').trim()
+  if (q.length < 3 || selectedEmployee.value?.nama === q) {
+    if (!q) employees.value = []
     searching.value = false
+    return
   }
+
+  const seq = ++searchSeq
+  searching.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const response = await api.get('/employees', {
+        params: { search: q, per_page: 15 }
+      })
+      if (seq === searchSeq) {
+        employees.value = response.data.data.data || []
+      }
+    } catch (error) {
+      if (seq === searchSeq) console.error('Error searching employees:', error)
+    } finally {
+      if (seq === searchSeq) searching.value = false
+    }
+  }, 250)
 }
 
 watch(selectedEmployee, async (newVal) => {

@@ -3,7 +3,6 @@ import { createVuetify } from 'vuetify'
 import { createPinia } from 'pinia'
 import router from './router'
 import App from './App.vue'
-import VueApexCharts from "vue3-apexcharts";
 
 import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
@@ -49,6 +48,5 @@ const app = createApp(App)
 app.use(vuetify)
 app.use(pinia)
 app.use(router)
-app.use(VueApexCharts)
 
 app.mount('#app')

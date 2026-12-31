@@ -1,6 +1,28 @@
-# 📊 Dashboard Payroll — PNS, PPPK & PPPK Paruh Waktu
+# 📊 SIP-Gaji — Dashboard Payroll PNS & PPPK
 
-Aplikasi dashboard manajemen dan pelaporan gaji untuk pegawai **PNS**, **PPPK Penuh Waktu**, dan **PPPK Paruh Waktu** pada instansi pemerintah daerah.
+Aplikasi dashboard manajemen dan pelaporan gaji untuk pegawai **PNS** dan **PPPK Penuh Waktu** pada instansi pemerintah daerah.
+
+> **Catatan:** Modul **PPPK Paruh Waktu (PPPK-PW)**, termasuk Rekon BPJS 4% PW, Sumber Dana PW, THR/Gaji 13 PW, dan tabel database khususnya telah dihapus dari aplikasi.
+
+---
+
+## ⚡ Menjalankan di Lokal (`dev.sh`)
+
+```bash
+./dev.sh start          # Jalankan backend (8000) & frontend (5173)
+./dev.sh stop           # Hentikan backend & frontend
+./dev.sh restart        # Restart keduanya
+./dev.sh status         # Cek status MySQL, Backend, dan Frontend
+./dev.sh queue start    # Jalankan Laravel queue worker (opsional)
+./dev.sh queue stop     # Hentikan queue worker
+./dev.sh logs           # Pantau log backend & frontend secara live
+```
+
+## 🧪 Testing & CI
+
+- **Backend smoke test**: `cd dashboard-pw-backend && php artisan test --filter=PayrollSmokeTest`
+- **Frontend build**: `cd dashboard-pw-frontend && npm run build`
+- **GitHub Actions CI**: otomatis dijalankan pada push/PR ke `main`/`master` via `.github/workflows/ci.yml`.
 
 ---
 
@@ -8,24 +30,18 @@ Aplikasi dashboard manajemen dan pelaporan gaji untuk pegawai **PNS**, **PPPK Pe
 
 | Modul | Deskripsi |
 |---|---|
-| **Dashboard PNS** | Ringkasan anggaran PNS & PPPK, tren bulanan, laporan tahunan |
-| **Dashboard PW** | Ringkasan gaji PPPK Paruh Waktu per periode |
+| **Dashboard PNS & PPPK** | Default tampilan gabungan (PNS + PPPK), KPI MoM Δ%, chip status Posting & Pagu Anggaran, lazy-load histori tahunan |
 | **Upload Gaji PNS** | Import data gaji PNS dari file Excel |
 | **Upload Gaji PPPK** | Import data gaji PPPK Penuh Waktu dari file Excel |
-| **Pembayaran PPPK-PW** | Manajemen pembayaran PPPK Paruh Waktu |
 | **Upload TPP** | Import data Tambahan Penghasilan Pegawai |
 | **Upload TPG** | Import data Tunjangan Profesi Guru (Bulanan) |
 | **Laporan Konsolidasi** | Rekapitulasi Gaji + TPP + TPG per pegawai (Bulanan) |
 | **Dashboard TPG** | Monitoring realisasi TPG bulanan & sisa penyaluran |
-| **Daftar Pegawai PW** | Data master pegawai PW dengan status, sumber dana, dokumen |
 | **Master Pegawai DBF** | Sinkronisasi data induk pegawai & keluarga dari file DBF |
-| **Laporan Bulanan per SKPD** | Laporan gaji per SKPD dengan tab PNS, PPPK, PW, Gabungan |
+| **Laporan Bulanan per SKPD** | Laporan gaji per SKPD (PNS, PPPK, Gabungan) |
 | **Laporan Tahunan** | Rekapitulasi gaji 12 bulan per jenis kepegawaian |
-| **Laporan Individual** | Slip gaji per pegawai dengan export PDF |
-| **Rekon BPJS 4%** | Rekonsiliasi BPJS Kesehatan 4% dengan rekap per SKPD & Jabatan |
-| **Estimasi JKK/JKM/JKN** | Estimasi iuran ketenagakerjaan per SKPD |
-| **Sumber Dana SKPD** | Setting APBD/BLUD per SKPD (bulk update) |
-| **Trace Gaji Pegawai** | Riwayat gaji per pegawai + kelola status & SK |
+| **Trace Gaji Pegawai** | Pencarian NIP/nama PNS & PPPK (`master_pegawai`) + riwayat gaji (`gaji_pns`/`gaji_pppk`), `HIS_GPOK`, dan export PDF |
+| **Estimasi JKK/JKM/JKN** | Estimasi iuran ketenagakerjaan PNS & PPPK per SKPD |
 | **SKPD Mapping** | Pemetaan Kode & Nama SKPD untuk akurasi laporan |
 | **Manajemen User** | Akun admin & admin SKPD |
 | **Status Pajak (PTKP)**| Kelola status PTKP statis tahunan (K/0, TK/1, dll) |
@@ -41,6 +57,14 @@ Aplikasi dashboard manajemen dan pelaporan gaji untuk pegawai **PNS**, **PPPK Pe
 | **Anggaran & Realisasi**| Input Pagu Anggaran (Murni/Pergeseran) & Komparasi Kinerja Penyerapan |
 | **Cache Management** | Optimasi performa dashboard dangan sistem caching otomatis |
 | **Export Excel & PDF** | Export laporan sesuai tab yang aktif |
+
+---
+### 🚀 Penghapusan PPPK-PW, Optimasi Performa & CI (v5.6.0)
+- **Hapus PPPK-PW:** Menghapus seluruh route, view, controller, model, export, dan 6 tabel khusus PPPK-PW (`pegawai_pw`, `pegawai_pw_nonik`, `tb_payment`, `tb_payment_detail`, `tb_extra_payroll_pppk_pw`, `pppk_pw_jabatan_mappings`); `/dashboard` kini redirect ke `/welcome`.
+- **Trace Gaji PNS & PPPK:** Memperbaiki `/employee-trace` agar memakai `master_pegawai`, `gaji_pns`, dan `gaji_pppk` (termasuk kolom `pot_pph`/`pot_iwp`), fix pencarian NIP (`no-filter` + debounce), serta satu sumber kebenaran `MasterPegawai::jenisLabel()` (`2 = PNS`, `4 = PPPK`).
+- **Performa Backend & DB:** Mengatasi N+1 / query berulang di `DashboardService` (120+ → 16 query), `BudgetPredictionController`, `TaxStatusController`, dan `AnalyticsController`; menghapus 4 index duplikat dan menambah index komposit `(tahun, bulan, kdskpd)` di `gaji_pns` dan `gaji_pppk`.
+- **Performa & Struktur Frontend:** Menambahkan `manualChunks` di `vite.config.js`, lazy-load `apexcharts` & `Histori Transaksi` di `PnsDashboard.vue` (default tab `Analisis Gabungan`, KPI MoM Δ%, skeleton loader, chip Posting & Pagu), serta Pinia auth store (`src/stores/auth.js`).
+- **DX & CI:** Menambahkan script `dev.sh` (termasuk perintah `queue`), `PayrollSmokeTest`, `.github/workflows/ci.yml`, dan menambahkan `dbku/` ke `.gitignore`.
 
 ---
 ### 🚀 TPP Data Injection & NIP Mapping (v5.5.6)
